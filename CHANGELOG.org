@@ -7,6 +7,17 @@ Notable changes to Scriba, newest first. Titles are git tags
 ([[https://codeberg.org/jjba23/scriba/tags][codeberg.org/jjba23/scriba/tags]]); releases before 0.4.0 predate this file,
 so their commit log and tag message are the record.
 
+* 1.1.3 — 2026-11-29
+
+A pin release: the channel Scriba is built with moves to its v2.0.2 revision,
+which carries guile-dokgen 0.23.2 and the rest of the collection at the same
+commit.  Nothing in the library changes.
+
+** Changed
+
+- The pinned channel is jointhefreeworld v2.0.2: =guile-dokgen= 0.23.2 where
+  the pin carried 0.11.0.
+
 * 1.1.2 — 2026-11-26
 
 Artwork: the flowchart and the README's mark.  Nothing in the library changed,
