@@ -7,6 +7,12 @@ Notable changes to Scriba, newest first. Titles are git tags
 ([[https://codeberg.org/jjba23/scriba/tags][codeberg.org/jjba23/scriba/tags]]); releases before 0.4.0 predate this file,
 so their commit log and tag message are the record.
 
+* 1.1.5 — 2026-11-30
+
+** Changed
+
+- Continuous integration: every pull request now runs the suite on Byggsteg.
+
 * 1.1.4 — 2026-11-30
 
 A badge release: the copies under =badges/= come from ggg 2.4.0, whose main set
