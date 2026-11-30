@@ -415,3 +415,9 @@ destination that is not a terminal: *the rotating file backend*.
   ~guix install guile-scriba~ gives the previous release for the moment; the
   file backend is available through ~guix.scm~ or ~manifest.scm~ in the
   meantime.
+* 1.1.6 (2026-11-30)
+
+** Changed
+
+- The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+

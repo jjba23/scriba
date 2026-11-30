@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           scriba
-Version:        1.1.5
+Version:        1.1.6
 Release:        0
 Summary:        Structured logging framework for Guile Scheme
 License:        MIT
@@ -80,3 +80,5 @@ done
 %{_libdir}/guile/3.0/site-ccache/scriba
 
 %changelog
+* Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.1.6
+- The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
