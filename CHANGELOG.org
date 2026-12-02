@@ -7,6 +7,12 @@ Notable changes to Scriba, newest first. Titles are git tags
 ([[https://codeberg.org/jjba23/scriba/tags][codeberg.org/jjba23/scriba/tags]]); releases before 0.4.0 predate this file,
 so their commit log and tag message are the record.
 
+* 1.1.7 (2026-12-02)
+
+** Changed
+
+- Scriba builds against Guix master at ecbebf72 and the channel that carries jointhefreeworld 2.0.9; nothing else changed.
+
 * 1.1.6 (2026-11-30)
 
 ** Changed
