@@ -87,7 +87,7 @@ from the event instead of asking the application to choose one:
 
 | artanis event    | when                                         | Scriba level                                     |
 |------------------+----------------------------------------------+--------------------------------------------------|
-| ~client~         | every response but a preflight               | 2xx and 3xx ~info~, 4xx ~warning~, 5xx ~error~    |
+| ~client~         | a handler response, or a client-error page   | 2xx and 3xx ~info~, 4xx ~warning~, 5xx ~error~   |
 | ~server~         | an error page, without a request             | by that status, as above                         |
 | ~websocket~      | a handshake, or a failure after one          | 101 and anything under 400 ~info~, 4xx ~warning~, 5xx ~error~, a failure without a status ~warning~ |
 | ~warn~           | ~artanis-warn~, the rate limiter             | ~warning~                                        |

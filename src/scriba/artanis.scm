@@ -151,13 +151,13 @@ context is gone - has nobody to ask and is logged without a client."
 (define (event-context blame-who? status mime request client meta)
   "Returns the context pairs of an artanis event.
 
-An event describes at most three things: the request it belongs to - the peer,
+An event describes at most three things: the request it belongs to - the client,
 the method, the path and the query - the response - status and MIME type - and,
 for a label this module does not know, the label itself. A field the event does
 not carry is left out rather than rendered as a placeholder, which is what lets
 a JSON line be grouped by path or counted by status without parsing a message.
 
-@var{client} is the peer address the adapter resolved, or @code{#f} when the
+@var{client} is the client address the adapter resolved, or @code{#f} when the
 event has none. @var{meta} is what artanis attached to the event, if anything: a
 websocket event carries the client and the path there. Those pairs join at the
 end, only for keys the event itself did not describe, so a JSON line has one
@@ -240,7 +240,7 @@ itself. The notes artanis still writes straight to its ports - the `[Client]'
 line it prints for every request, the `[EXCEPTION]' and `[SERVER ERROR]' notes
 its error handler writes to stderr - never reach the seam and do not move. Each
 event is logged at the severity it deserves - see @code{event-level} - and
-carries the request's peer, method, path, query, status and MIME type as
+carries the client address, method, path, query, status and MIME type as
 context, plus the metadata artanis attached to it. One event is one line: the
 `~%' artanis ends its own messages with is dropped or turned into a space, so
 the console gets no blank line and syslog gets one record.
