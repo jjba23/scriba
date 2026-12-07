@@ -19,13 +19,15 @@
 
 ;;; Commentary:
 ;;
-;; Text helpers shared by the modules that frame a message for a destination that
-;; counts lines. `single-line' has one owner: an exception report for syslog and
+;; Text helpers shared by the modules that frame or name a value for a
+;; destination. `single-line' has one owner: an exception report for syslog and
 ;; an artanis message for a console or a syslog record are the same problem.
-;; `(scriba layout)' cannot host it - it imports `(scriba exception)' for the
-;; trace rendering, so exception importing layout back would cycle - and a text
-;; helper does not belong in the trace module. `(scriba scriba)' stays about
-;; logging, not about text.
+;; `display->string' is the spelling a text layout gives a key, and the modules
+;; that decide whether two context keys are the same field - the Artanis adapter
+;; and the span binding - compare exactly that. `(scriba layout)' cannot host
+;; `single-line' - it imports `(scriba exception)' for the trace rendering, so
+;; exception importing layout back would cycle - and neither helper belongs in
+;; the trace module. `(scriba scriba)' stays about logging, not about text.
 
 ;;; Code:
 

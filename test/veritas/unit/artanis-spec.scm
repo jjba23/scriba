@@ -98,15 +98,6 @@ the one in `current-logger'."
         (occurrences "[span-id=" line)
         (occurrences "[parent-id=" line)))
 
-(define (json-written-by level call)
-  "Returns what CALL logged, parsed from the JSON line it wrote."
-  (let ((port (open-output-string)))
-    (call (make-artanis-logger
-           #:logger (scriba-json-logger #:level level
-                                        #:out-port port
-                                        #:layout '(level message context))))
-    (json-string->scm (get-output-string port))))
-
 (define (raw-json-written-by level call)
   "Returns the JSON line CALL logged, before it is parsed."
   (let ((port (open-output-string)))
@@ -115,6 +106,10 @@ the one in `current-logger'."
                                         #:out-port port
                                         #:layout '(level message context))))
     (get-output-string port)))
+
+(define (json-written-by level call)
+  "Returns what CALL logged, parsed from the JSON line it wrote."
+  (json-string->scm (raw-json-written-by level call)))
 
 (define (syslog-written-by call)
   "Returns the syslog record CALL wrote."
@@ -335,7 +330,7 @@ report; this one has both, which is what a request served by artanis carries."
          (test "A string-keyed metadata field stays one JSON member"
                (assert-equal #:expect 1
                              #:got (occurrences
-                                    "\"path\":\"/hello\""
+                                    "\"path\":"
                                     (raw-json-written-by
                                      'info
                                      (lambda (log)
@@ -359,7 +354,7 @@ report; this one has both, which is what a request served by artanis carries."
                              "Both keys display as 1, so the first keeps the field on the line")
                (assert-equal #:expect 1
                              #:got (occurrences
-                                    "\"1\":\"a\""
+                                    "\"1\":"
                                     (raw-json-written-by
                                      'info
                                      (lambda (log)
@@ -368,6 +363,21 @@ report; this one has both, which is what a request served by artanis carries."
                                             #:meta '((1 . "a") ("1" . "b"))))))
                              #:name
                              "The JSON object has one member for the rendered name"))
+
+         (test "A symbol and a string JSON would spell alike are one field"
+               (assert-equal #:expect 1
+                             #:got (occurrences
+                                    "\"a b\":"
+                                    (raw-json-written-by
+                                     'info
+                                     (lambda (log)
+                                       (log 'client 200 'text/html
+                                            #:request (request 'GET "/hello")
+                                            #:meta (list (cons (string->symbol "a b")
+                                                               "first")
+                                                         (cons "a b" "second"))))))
+                             #:name
+                             "A symbol whose characters display escapes still names the same JSON member"))
 
          (test "The client address comes from the request's socket"
                (assert-equal #:expect
@@ -589,6 +599,21 @@ report; this one has both, which is what a request served by artanis carries."
                                            #:request (request 'GET "/hello"))))
                              #:name
                              "A request without the header logs like one without the option"))
+
+         (test "A context bound with both spellings keeps one field"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html] [tenant=a]\n")
+                             #:got (line-written-by 'info
+                                                    (lambda (log)
+                                                      (with-log-context
+                                                          '(("tenant" . "a")
+                                                            (tenant . "b"))
+                                                        (log 'client 200 'text/html
+                                                             #:request (request 'GET "/hello")))))
+                             #:name
+                             "A duplicate the application bound reaches neither the line nor a JSON member"))
 
          (test "The adapter adopts a request's traceparent"
                (assert-equal #:expect

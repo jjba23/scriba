@@ -18,7 +18,7 @@
 scriba/
 ├── src/scriba/        the library
 │   ├── scriba.scm     core: records, levels, filters, context, memoization
-│   ├── text.scm       one-line framing of a message
+│   ├── text.scm       line framing and the display spelling of a value
 │   ├── layout.scm     shared text formatting (timestamps, tags, context)
 │   ├── exception.scm  exception reports and their per-backend rendering
 │   ├── console.scm    plaintext console backend
@@ -64,7 +64,7 @@ pinned Guix environment in ~channels.scm~ + ~manifest.scm~):
 :CUSTOM_ID: tests
 :END:
 
-The suite is written with [[https://codeberg.org/jjba23/veritas][Veritas]]: fourteen spec files, 187 tests and 260
+The suite is written with [[https://codeberg.org/jjba23/veritas][Veritas]]: fourteen spec files, 189 tests and 262
 assertions, covering the severity matrix, tag and context filters, layout
 rendering and validation, JSON structure, syslog priorities, ANSI escapes, file
 rotation, UTF-8 byte accounting, exception reports and traces, environment

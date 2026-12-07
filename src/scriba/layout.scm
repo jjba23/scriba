@@ -43,8 +43,7 @@
                              format-context
                              format-tags
                              format-name
-                             make-text-printer)
-  #:re-export (display->string))
+                             make-text-printer))
 
 ;; Maps a strftime format string to `(second . formatted-string)'.
 (define timestamp-cache

@@ -63,9 +63,11 @@
   #:use-module (scriba auto)
   #:export (make-artanis-logger))
 
-;; Every adapter instance writes through one lock. A program can replace an
-;; adapter while the previous one still logs, and one event is two writes to the
-;; port; a per-instance lock would let two adapters interleave them.
+;; Every adapter in the process writes through one lock. A program can replace
+;; an adapter while the previous one still logs, and one event is two writes to
+;; the port; a per-instance lock would let two adapters interleave them. Artanis
+;; serves requests from threads rather than forking, so no child inherits the
+;; lock held.
 (define write-lock
   (make-mutex))
 
@@ -154,14 +156,26 @@ context is gone - has nobody to ask and is logged without a client."
                 (client request))
            (request-client request))))
 
-(define (field-present? key fields)
-  "Is there a pair in FIELDS whose rendered key is KEY's?
+(define (field-names key)
+  "Returns the names a context destination renders KEY with.
 
-Keys are compared by the name every layout renders, so a symbol, a string and a
-number that display alike are one field, on a console line and in a JSON object
-alike."
+A text layout displays a key, while JSON writes a symbol's name, so a symbol
+whose characters display escapes has both names. Comparing every name keeps a
+pair out of a destination that would spell it like one already there."
+  (if (symbol? key)
+      (list (symbol->string key) (display->string key))
+      (list (display->string key))))
+
+(define (same-field? first second)
+  "Would a destination spell FIRST and SECOND alike?"
+  (any (lambda (name)
+         (member name (field-names second)))
+       (field-names first)))
+
+(define (field-present? key fields)
+  "Is there a pair in FIELDS that a destination would spell as KEY?"
   (any (lambda (pair)
-         (string=? (display->string key) (display->string (car pair))))
+         (same-field? key (car pair)))
        fields))
 
 (define (append-fields context pairs)
@@ -169,10 +183,9 @@ alike."
 
 A pair whose value is @code{#f} adds nothing: the caller has nothing to say for
 that field, and the line is shorter without it. The first owner of a key wins,
-where a symbol and a string that render to the same name are one key, so a
-request's path is not replaced by metadata spelling it differently, a trace id
-cannot be overwritten by an application that also names one, and a JSON object
-never carries the same member twice."
+where keys a destination would spell alike are one key, so a request's path is
+not replaced by metadata spelling it differently and a trace id cannot be
+overwritten by an application that also names one."
   (if pairs
       (reverse
        (fold (lambda (pair kept)
@@ -182,6 +195,19 @@ never carries the same member twice."
                    (cons pair kept)))
              (reverse context) pairs))
       context))
+
+(define (dedupe-fields context)
+  "Returns CONTEXT with one pair per name a destination would spell.
+
+The first pair wins, so a console line and a JSON object carry one member per
+field even when the application bound both spellings of a key, which the
+adapter's own merge cannot see."
+  (reverse
+   (fold (lambda (pair kept)
+           (if (field-present? (car pair) kept)
+               kept
+               (cons pair kept)))
+         '() context)))
 
 (define (event-context blame-who? status mime request client extra meta)
   "Returns the context pairs of an artanis event.
@@ -325,9 +351,10 @@ that overwrites @code{traceparent}, not on a server a client reaches directly.
 Two arguments of an artanis log call are accepted and put to work rather than
 ignored: @code{#:msg} becomes the message and @code{#:meta} joins the context.
 @code{#:port} is accepted and ignored, because a Scriba logger already owns its
-destination. The line is written under one mutex shared by every adapter,
-because artanis serves requests from several threads and one log line is two
-writes to the port."
+destination. The line is written under one mutex shared by every adapter in the
+process, because artanis serves requests from several threads and one log line
+is two writes to the port; artanis does not fork, so no child inherits the lock
+held."
   (let ((fallback #f)
         (fallback-lock (make-mutex)))
     (define (resolved-fallback)
@@ -362,6 +389,7 @@ writes to the port."
              (log-call (assq-ref log-calls level)))
         (with-mutex write-lock
                     (parameterize ((current-log-context
-                                    (append-fields fields
-                                                   (current-log-context))))
+                                    (dedupe-fields
+                                     (append-fields fields
+                                                    (current-log-context)))))
                       (log-call resolved message)))))))
