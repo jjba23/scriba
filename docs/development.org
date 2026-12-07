@@ -27,10 +27,11 @@ scriba/
 │   ├── syslog.scm     RFC 5424-shaped syslog backend
 │   ├── file.scm       rotating file backend
 │   ├── auto.scm       environment-driven auto-logger
+│   ├── trace.scm      W3C trace context, spans and propagation
 │   └── artanis.scm    adapter for artanis' pluggable logger
 ├── test/veritas/unit/ unit specs (Veritas)
 ├── test/veritas/bench/ benchmarks (Veritas)
-├── examples/          runnable demonstrations (artanis-logging.scm)
+├── examples/          runnable demonstrations (artanis-logging.scm, trace-context.scm)
 ├── benchmarks/compare/ the cross-language comparison in docs/comparisons.org
 ├── CHANGELOG.org      release notes
 ├── channels.scm       pinned Guix revision
@@ -63,7 +64,7 @@ pinned Guix environment in ~channels.scm~ + ~manifest.scm~):
 :CUSTOM_ID: tests
 :END:
 
-The suite is written with [[https://codeberg.org/jjba23/veritas][Veritas]]: thirteen spec files, 144 tests and 216
+The suite is written with [[https://codeberg.org/jjba23/veritas][Veritas]]: fourteen spec files, 176 tests and 248
 assertions, covering the severity matrix, tag and context filters, layout
 rendering and validation, JSON structure, syslog priorities, ANSI escapes, file
 rotation, UTF-8 byte accounting, exception reports and traces, environment

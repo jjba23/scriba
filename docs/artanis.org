@@ -149,46 +149,99 @@ parsing the message, and ~path~ groups them by route.
 :CUSTOM_ID: correlating-a-request
 :END:
 
-Artanis logs its access line in ~return-response~, which it calls with what the
-handler returned: the handler's dynamic extent has ended by then, and context
-bound inside it with ~with-log-context~ is already unwound. A framework line for
-a request therefore carries the request's own fields — ~path~, ~method~,
-~status~, ~client~ — and not an id a handler bound. The lines a handler writes
-itself do see that binding, because they run inside it:
+Artanis writes its access line in ~return-response~, after the handler has
+returned: the handler's dynamic extent has ended, and context bound inside it
+with ~with-log-context~ is unwound. A framework line therefore carries what the
+*request* carries, not what a handler bound. That is what the adapter's
+~#:context~ and ~#:trace~ options are for: each is consulted at log time from the
+request the adapter was handed, so the line that is written last can still name
+the request.
+
+** A trace from an earlier service
+:PROPERTIES:
+:CUSTOM_ID: a-trace-from-an-earlier-service
+:END:
+
+With ~#:trace #t~ the adapter adopts a request's W3C ~traceparent~ header:
+
+#+begin_src scheme
+(use-modules (artanis logger)
+             (scriba artanis))
+
+(current-logger (make-artanis-logger #:trace #t))
+#+end_src
+
+A request that carries ~00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01~
+then produces an access line that names the trace and the caller's span:
+
+#+begin_example
+[INFO] [artanis] GET /orders/42 -> 200 text/html [method=GET] [path=/orders/42] [status=200] [mime=text/html] [trace-id=4bf92f3577b34da6a3ce929d0e0e4736] [parent-id=00f067aa0ba902b7]
+#+end_example
+
+A handler continues the same trace, so its own lines join the access line on
+~trace-id~:
 
 #+begin_src scheme
 (use-modules (artanis artanis)
              (scriba scriba)
-             (scriba auto))
+             (scriba auto)
+             (scriba trace))
 
-(define logger (scriba-auto-logger #:name 'invoices
+(define logger (scriba-auto-logger #:name 'orders
                                    #:layout '(level name message context)))
 
-(get "/invoices"
+(get "/orders/:id"
      (lambda (rc)
-       (with-log-context `((request-id . ,(or (get-header rc 'x-request-id)
-                                              "-")))
-         (log-info logger "rendering an invoice"))))
+       (with-traceparent (get-header rc 'traceparent)
+         (log-info logger "rendering the order"))))
+#+end_src
+
+A line written inside ~with-traceparent~ adds the handler's own ~span-id~ and
+the caller's ~parent-id~: the trace id is the join, the spans say where in it
+each line was written. The access line itself cannot name the handler's span,
+because it is written after the handler's binding unwound; naming the caller's
+span is the honest thing it can do. [[file:tracing.org][Correlation and Tracing]] has a runnable
+example of the two lines together.
+
+A malformed or absent header adds nothing to the line and fails no request. The
+header is client input, so enable ~#:trace~ behind a proxy that overwrites
+~traceparent~, not on a server a client reaches directly.
+
+** A request id of your own
+:PROPERTIES:
+:CUSTOM_ID: a-request-id-of-your-own
+:END:
+
+For a header that is not W3C, ~#:context~ names a procedure that receives the
+request and returns the fields to add:
+
+#+begin_src scheme
+(use-modules (scriba artanis)
+             ((web request) #:select (request-headers)))
+
+(current-logger
+ (make-artanis-logger
+  #:context (lambda (request)
+              (let ((id (assq-ref (request-headers request) 'x-request-id)))
+                (and id `((request-id . ,id)))))))
 #+end_src
 
 #+begin_example
-[INFO] [invoices] rendering an invoice [request-id=req-1234]
+[INFO] [artanis] GET /invoices -> 200 text/html [method=GET] [path=/invoices] [status=200] [mime=text/html] [request-id=req-1234]
 #+end_example
 
-For the same request the framework writes its own line once the handler returns,
-without the id:
+The procedure is applied only to an event that carries a request, so the
+rate-limiter warnings and websocket failures of the same logger are logged
+without it. A field the event already describes is not repeated: returning a
+~path~ of its own changes nothing. ~#:meta~ still comes last, and a key the
+application returns cannot overwrite a trace field either.
 
-#+begin_example
-[INFO] [artanis] GET /invoices -> 200 text/html [method=GET] [path=/invoices] [status=200] [mime=text/html]
-#+end_example
-
-So the join is ~path~, ~client~ and time, which the access line carries for
-free. An id on the access line itself takes the framework's logger call inside
-your binding, which needs a wrapper around artanis' response path: the example
-file binds the context around an ~artanis-log~ call, and that is the shape such a
-wrapper has. Without one, log the id on your own lines and join them to the
-access line by path and time — and keep the exception report in the same binding
-when the handler fails, so its id matches.
+A handler that must generate the id itself is where this section started: the
+framework's line is written after the handler, so it cannot see an id invented
+there. Log the id on the handler's lines and join them to the access line by
+path and time, or let the proxy send one. A wrapper that logs the framework's
+line inside a ~with-log-context~ is the shape that puts a handler-bound id on
+the access line, and [[file:../examples/artanis-logging.scm][examples/artanis-logging.scm]] demonstrates it.
 
 * Best practices
 :PROPERTIES:

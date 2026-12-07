@@ -97,6 +97,11 @@ path — see [[file:docs/usage.org::#hot-reconfiguration][Hot Reconfiguration]].
 - *Structured context, no plumbing.* ~with-log-context~ attaches key/value
   pairs to everything logged inside its body, using Guile's ~parameterize~
   rather than global mutable state or locks.
+- *Correlation and tracing.* ~(scriba trace)~ reads and writes the W3C
+  ~traceparent~ header, opens root and child spans, and puts ~trace-id~,
+  ~span-id~ and ~parent-id~ on the lines written inside them; the Artanis
+  adapter adopts a request's trace with ~#:trace #t~ and any other request
+  field with ~#:context~ ([[file:docs/tracing.org][the tracing guide]]).
 - *Secrets stay out of the line.* Name the context keys that must never be
   written and ~default-redacted-keys~ masks their values in the engine, before
   any layout renders them — so no template can forget, and a JSON or syslog
@@ -133,6 +138,7 @@ path — see [[file:docs/usage.org::#hot-reconfiguration][Hot Reconfiguration]].
 - [[file:docs/usage.org][Usage]] — loggers, levels, context, redaction, hot reconfiguration, routing and custom backends
 - [[file:docs/configuration.org][Configuration]] — environment variables, defaults and parameters
 - [[file:docs/artanis.org][Artanis Integration]] — the framework's logger plugin, request context and best practices
+- [[file:docs/tracing.org][Correlation and Tracing]] — request ids, W3C trace context, spans and propagation
 - [[file:docs/why-scriba.org][Why Scriba?]] — motivation, observability and reproducibility
 - [[file:docs/comparisons.org][Compared to Other Logging Libraries]] — features, approach and philosophy
   next to Python, Go, Rust, Node, Java and Elixir, with measured throughput
