@@ -446,6 +446,20 @@ report; this one has both, which is what a request served by artanis carries."
                 #:name
                 "A rate-limiter warning has no request to hand a context procedure, so it is never called"))
 
+         (test "A context without a field adds nothing"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html]\n")
+                             #:got (line-written-with
+                                    (list #:context (lambda (request) #f))
+                                    'info
+                                    (lambda (log)
+                                      (log 'client 200 'text/html
+                                           #:request (request 'GET "/hello"))))
+                             #:name
+                             "A request without the header logs like one without the option"))
+
          (test "The adapter adopts a request's traceparent"
                (assert-equal #:expect
                              (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
