@@ -9,9 +9,9 @@ Build-Depends:
  pkg-config,
  guile-json
 Standards-Version: 4.6.2
-Homepage: https://codeberg.org/jjba23/scriba
-Vcs-Git: https://codeberg.org/jjba23/scriba.git
-Vcs-Browser: https://codeberg.org/jjba23/scriba
+Homepage: https://github.com/jjba23/scriba
+Vcs-Git: https://github.com/jjba23/scriba.git
+Vcs-Browser: https://github.com/jjba23/scriba
 Rules-Requires-Root: no
 
 Package: scriba

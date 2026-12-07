@@ -67,7 +67,7 @@ stdenv.mkDerivation {
 
   meta = with lib; {
     description = "Structured logging framework for GNU Guile";
-    homepage = "https://codeberg.org/jjba23/scriba";
+    homepage = "https://github.com/jjba23/scriba";
     license = licenses.mit;
     platforms = guile.meta.platforms;
   };

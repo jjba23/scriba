@@ -4,7 +4,7 @@
 #+options: toc:nil
 
 Notable changes to Scriba, newest first. Titles are git tags
-([[https://codeberg.org/jjba23/scriba/tags][codeberg.org/jjba23/scriba/tags]]); releases before 0.4.0 predate this file,
+([[https://github.com/jjba23/scriba/tags][github.com/jjba23/scriba/tags]]); releases before 0.4.0 predate this file,
 so their commit log and tag message are the record.
 
 * 1.2.0 (2026-12-07)

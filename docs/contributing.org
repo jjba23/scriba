@@ -27,7 +27,7 @@ discuss, or report feedback.
 :CUSTOM_ID: ways-to-help
 :END:
 
-- *Report a bug.* Open an issue on [[https://codeberg.org/jjba23/scriba/issues][Codeberg]]. A minimal reproduction, your
+- *Report a bug.* Open an issue on [[https://github.com/jjba23/scriba/issues][GitHub]]. A minimal reproduction, your
   Guile version (~guile --version~), and any relevant ~SCRIBA_*~ variables make
   a fix much faster.
 - *Suggest a feature.* Describe the problem you are trying to solve before the
@@ -44,7 +44,7 @@ discuss, or report feedback.
 :CUSTOM_ID: sending-a-patch
 :END:
 
-1. Fork [[https://codeberg.org/jjba23/scriba][the repository]] and create a branch.
+1. Fork [[https://github.com/jjba23/scriba][the repository]] and create a branch.
 2. Add or update tests next to the change — [[file:../test/veritas/unit/][test/veritas/unit]] is the place
    for behaviour, [[file:../test/veritas/bench/][test/veritas/bench]] for performance.
 3. Run ~maak test~ and ~maak fmt~ before opening the change request — CI runs

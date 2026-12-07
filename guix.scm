@@ -59,7 +59,7 @@ Key features include an auto-logger configured via environment variables,
 dynamically scoped log contexts using Scheme parameters, ahead-of-time log
 level filtering, and minimal runtime overhead achieved through memoization
 and compile-time macros.")
-    (home-page "https://codeberg.org/jjba23/scriba")
+    (home-page "https://github.com/jjba23/scriba")
     (license license:expat)))
 
 guile-scriba

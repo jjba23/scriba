@@ -26,7 +26,7 @@ level filtering, and minimal runtime overhead achieved through memoization
 and compile-time macros."
 #+end_quote
 
-*Links:* [[https://codeberg.org/jjba23/scriba][Source & issues]] ·
+*Links:* [[https://github.com/jjba23/scriba][Source & issues]] ·
 [[https://jointhefreeworld.org/api-docs/scriba/index.html][API reference]] ·
 [[file:CHANGELOG.org][Changelog]] ·
 Guix package: ~guile-scriba~
