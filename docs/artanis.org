@@ -1,0 +1,407 @@
+#+title: scriba — Artanis Integration
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2
+
+* Artanis Integration
+:PROPERTIES:
+:CUSTOM_ID: artanis-integration
+:END:
+
+Artanis owns its logging seam. Every event the framework routes through its
+logger — the access line of a response, a warning from the rate limiter, a
+websocket handshake or a failure after one — goes through the procedure held in
+the ~current-logger~ parameter of ~(artanis logger)~. Scriba fits that seam with
+one line, and turns those events into lines whose severity is decided by the
+status and whose context is the request.
+
+Not every line artanis writes takes that road. A few notes it prints straight to
+its ports — a ~[Client]~ line it prints for every request, the
+~[EXCEPTION] ... rendering a sys page~ note, and the ~[WARN]~/~[REASON]~ blocks
+its exception handler dumps - never reach ~current-logger~, so they keep the
+framework's own shape. Treat those as engine notices, not application logs: the
+lines in Scriba's layout are the ones an operator reads, and the rest is artanis
+telling you it is about to do something drastic.
+
+#+begin_quote
+The pluggable logger API is in artanis *master*: it is not in the 1.3.0 release.
+An artanis without it has no ~current-logger~ to set, and ~(artanis logger)~
+does not even exist there.
+#+end_quote
+
+* Install
+:PROPERTIES:
+:CUSTOM_ID: install
+:END:
+
+Artanis loads the ~ENTRY~ file before it starts the server. Import the modules
+and install the logger before ~(init-server ...)~:
+
+#+begin_src scheme
+(use-modules (artanis artanis)
+             (artanis logger)
+             (scriba artanis))
+
+(current-logger (make-artanis-logger))
+
+(init-server #:statics '(png gif jpg jpeg ico html js json csv xml css))
+#+end_src
+
+The logger the adapter logs through defaults to the one the program resolves:
+Scriba's ~(current-logger)~ when ~set-current-logger!~ was called, and the
+~scriba-auto-logger~ — the environment-configured one — otherwise. That default
+is what lets [[#raise-the-level-without-a-restart][hot reconfiguration]] change the access lines along with the
+application's own, so leave ~#:logger~ out unless you want a dedicated backend.
+
+To pin one, pass it. This sends the framework's events to a JSON logger that
+keeps warnings and errors only:
+
+#+begin_src scheme
+(use-modules (artanis logger)
+             (scriba artanis)
+             (scriba json))
+
+(current-logger (make-artanis-logger
+                 #:logger (scriba-json-logger #:level 'warning)))
+#+end_src
+
+~#:logger~ is a logger, not a sink: its own ~#:level~, ~#:layout~, filters and
+port apply, exactly as they do to the log calls your application makes.
+
+One name needs care. Scriba exports a ~current-logger~ of its own, and so does
+artanis: import the parts of ~(scriba scriba)~ your handlers use with ~#:select~,
+so the parameter you set here stays the framework's.
+
+#+begin_src scheme
+(use-modules ((scriba scriba) #:select (with-log-context set-current-logger!)))
+#+end_src
+
+* What each event becomes
+:PROPERTIES:
+:CUSTOM_ID: what-each-event-becomes
+:END:
+
+Artanis labels events rather than severities, so the adapter derives the level
+from the event instead of asking the application to choose one:
+
+| artanis event    | when                                         | Scriba level                                     |
+|------------------+----------------------------------------------+--------------------------------------------------|
+| ~client~         | every response, with its status              | 2xx and 3xx ~info~, 4xx ~warning~, 5xx ~error~    |
+| ~server~         | a server event that carries a status         | by that status, as above                         |
+| ~websocket~      | a handshake, or a failure after one          | 101 and anything under 400 ~info~, 4xx ~warning~, 5xx ~error~, a failure without a status ~warning~ |
+| ~warn~           | ~artanis-warn~, the rate limiter             | ~warning~                                        |
+| ~status~         | ~artanis-status~                             | ~info~                                           |
+| ~error/continue~ | ~artanis-error/continue~                     | ~error~                                          |
+| anything else    | a label a newer artanis adds                 | ~info~, with the label in the context            |
+
+The access line is rebuilt as ~METHOD PATH -> STATUS MIME~, the shape an access
+log is read in:
+
+#+begin_example
+[INFO] [artanis] GET /hello -> 200 text/html [method=GET] [path=/hello] [status=200] [mime=text/html]
+[WARNING] [artanis] GET /missing -> 404 text/html [method=GET] [path=/missing] [status=404] [mime=text/html]
+[ERROR] [artanis] POST /orders -> 500 text/html [method=POST] [path=/orders] [status=500] [mime=text/html]
+#+end_example
+
+Artanis logs a client event only for a response that declares a content type, and
+it supplies one for every response it builds, so an HTTP line carries a MIME. A
+websocket handshake has none, which is why its line shows ~[status=101]~ and no
+~[mime=...]~.
+
+The rest of an event is context, and every backend renders it the way it renders
+any other context: inlined fields in JSON, structured data in syslog, key/value
+pairs on the console.
+
+| key      | value                                                        |
+|----------+--------------------------------------------------------------|
+| ~client~ | the peer address, when the request carries a socket          |
+| ~method~ | ~GET~, ~POST~, …                                             |
+| ~path~   | ~/orders/42~                                                 |
+| ~query~  | ~a=1&b=2~, when the request has one                          |
+| ~status~ | the status code, as a number                                 |
+| ~mime~   | ~text/html~, when the event names one                        |
+| ~event~  | the label, for an event the adapter does not know            |
+
+Metadata that artanis attaches to an event — ~#:meta~, the client and path of a
+websocket — joins the same context. A key the request already describes keeps the
+request's value, so a JSON line carries one ~path~, not two.
+
+Artanis formats its own messages with a trailing =~%=, because its default logger
+leaves them to the terminal unaltered. Scriba makes one event one line instead:
+the trailing ending would be a blank line on the console and a second record in
+syslog, and one warning the framework raises spans two lines, so an inner
+newline becomes a space. The messages the adapter builds — the access line, and
+~warn~ instead of a missing message — are already on one line.
+
+The same 500 through the JSON backend, with its default layout:
+
+#+begin_example
+{"level":"ERROR","time":"2026-12-07 08:37:39 CET","host":"framew0rk","message":"GET /orders/42 -> 500 text/html","method":"GET","path":"/orders/42","status":500,"mime":"text/html"}
+#+end_example
+
+~status~ is a JSON number, so an indexer can count failed requests without
+parsing the message, and ~path~ groups them by route.
+
+* Correlating a request
+:PROPERTIES:
+:CUSTOM_ID: correlating-a-request
+:END:
+
+Artanis logs its access line in ~return-response~, which it calls with what the
+handler returned: the handler's dynamic extent has ended by then, and context
+bound inside it with ~with-log-context~ is already unwound. A framework line for
+a request therefore carries the request's own fields — ~path~, ~method~,
+~status~, ~client~ — and not an id a handler bound. The lines a handler writes
+itself do see that binding, because they run inside it:
+
+#+begin_src scheme
+(use-modules (artanis artanis)
+             (scriba scriba)
+             (scriba auto))
+
+(define logger (scriba-auto-logger #:name 'invoices
+                                   #:layout '(level name message context)))
+
+(get "/invoices"
+     (lambda (rc)
+       (with-log-context `((request-id . ,(or (get-header rc 'x-request-id)
+                                              "-")))
+         (log-info logger "rendering an invoice"))))
+#+end_src
+
+#+begin_example
+[INFO] [invoices] rendering an invoice [request-id=req-1234]
+#+end_example
+
+For the same request the framework writes its own line once the handler returns,
+without the id:
+
+#+begin_example
+[INFO] [artanis] GET /invoices -> 200 text/html [method=GET] [path=/invoices] [status=200] [mime=text/html]
+#+end_example
+
+So the join is ~path~, ~client~ and time, which the access line carries for
+free. An id on the access line itself takes the framework's logger call inside
+your binding, which needs a wrapper around artanis' response path: the example
+file binds the context around an ~artanis-log~ call, and that is the shape such a
+wrapper has. Without one, log the id on your own lines and join them to the
+access line by path and time — and keep the exception report in the same binding
+when the handler fails, so its id matches.
+
+* Best practices
+:PROPERTIES:
+:CUSTOM_ID: best-practices
+:END:
+
+** Choose the level per environment
+:PROPERTIES:
+:CUSTOM_ID: choose-the-level-per-environment
+:END:
+
+Because the status decides the severity, a logger at ~warning~ keeps the 4xx and
+5xx lines of a busy server and writes no 2xx line at all. The adapter still
+builds that line before the logger discards it — the event's message and context
+are its arguments — so muting removes the write, not the formatting.
+Development wants everything, production wants the lines an operator acts on:
+
+#+begin_src shell
+# development
+SCRIBA_LOGGER=console SCRIBA_LOG_LEVEL=info my-app
+
+# production: warnings and errors only, as JSON on stderr
+SCRIBA_LOGGER=json SCRIBA_LOG_LEVEL=warning SCRIBA_OUT_PORT=stderr my-app
+#+end_src
+
+Those variables reach the adapter only while it follows the
+~scriba-auto-logger~; a pinned ~#:logger~ carries the level it was built with.
+If production needs a complete access log — for billing or an audit — keep it at
+~info~ and ship it to a collector instead of the terminal; the level decides what
+is *computed*, not what a terminal can show.
+
+** Do not tag-filter the logger artanis uses
+:PROPERTIES:
+:CUSTOM_ID: do-not-tag-filter-the-framework-logger
+:END:
+
+Artanis' events carry no tags, and a logger with a non-empty ~#:tag-filter~
+drops every line whose tags do not match. A ~#:tag-filter~ meant for your own
+calls therefore silences the whole access log. Give the framework an untagged
+logger, and tag only what your application logs.
+
+A ~#:context-filter~ is the opposite: it can select on the fields the adapter
+adds, and a pair matches the value it names exactly — ~'((status . 500))~ keeps
+500s and nothing else, and more pairs widen the match rather than narrowing it.
+For every 5xx line the level is the tool, because a logger at ~error~ writes
+errors and criticals and nothing else, which is what a pager or a dedicated
+error file wants:
+
+#+begin_src scheme
+(current-logger (make-artanis-logger
+                 #:logger (scriba-file-logger #:path "/var/log/artanis-errors.log"
+                                              #:level 'error)))
+#+end_src
+
+** Mind where the lines go
+:PROPERTIES:
+:CUSTOM_ID: mind-where-the-lines-go
+:END:
+
+Artanis' own logger wrote to the current error port, and a Scriba logger writes
+to the port it was built with — by default the current output port. If your
+service manager reads logs on stderr, say so: ~SCRIBA_OUT_PORT=stderr~ with the
+auto-logger, or ~#:out-port (current-error-port)~ with a logger of your own. The
+~#:port~ argument artanis passes to a log call is accepted and ignored: the
+logger owns its destination.
+
+** Behind a reverse proxy
+:PROPERTIES:
+:CUSTOM_ID: behind-a-reverse-proxy
+:END:
+
+When nginx or a load balancer terminates the connection, the socket's peer is
+the proxy, and every line names it: a rate-limit investigation then starts from
+the wrong address, and every request looks like it came from one client.
+~#:client~ names a procedure that returns the address to log for a request;
+returning ~#f~ falls back to the peer, and a request without a socket has none
+to fall back to.
+
+#+begin_src scheme
+(use-modules (artanis logger)
+             (web request)
+             (scriba artanis))
+
+(current-logger
+ (make-artanis-logger
+  #:client (lambda (request)
+             (assq-ref (request-headers request) 'x-real-ip))))
+#+end_src
+
+~#:client~ is handed the request itself — Guile's ~<request>~, with the header
+alist in ~request-headers~ and symbol keys — not the route context artanis'
+~get-header~ takes, which a request-scoped log call does not have.
+
+The header is not read by default, and that is deliberate: a header a client
+chooses is not an address. Only a proxy that overwrites it makes it one —
+~proxy_set_header X-Real-IP $remote_addr;~ in nginx — so point ~#:client~ at a
+header your proxy sets, or at ~x-forwarded-for~ and take its last entry, the one
+that proxy wrote. The first entry is often whatever the client sent first.
+
+Artanis' own access line used to do this for you: with ~server.nginx~
+configured, its ~[Remote]~ field read ~X-Real-IP~. The adapter does not, so an
+application that relied on it wants ~#:client~ to keep the address it is used
+to seeing.
+
+** Raise the level without a restart
+:PROPERTIES:
+:CUSTOM_ID: raise-the-level-without-a-restart
+:END:
+
+A running server needs debug logging for a minute, without a restart. Install
+the adapter without a pinned logger, so it reads Scriba's resolution seam, and
+swap what that seam returns from a ~SIGHUP~ handler:
+
+#+begin_src scheme
+(use-modules (artanis artanis)
+             (artanis logger)
+             ((scriba scriba) #:select (set-current-logger!))
+             (scriba auto)
+             (scriba artanis))
+
+(set-current-logger! (scriba-auto-logger))
+(current-logger (make-artanis-logger))
+(sigaction SIGHUP
+           (lambda (signal)
+             (set-current-logger! (scriba-auto-logger #:level 'debug))))
+
+(init-server #:statics '(png gif jpg jpeg ico html js json csv xml css))
+#+end_src
+
+The swap is process-wide for Scriba: ~set-current-logger!~ replaces one value in
+an atomic box, and every thread reads it on its next line, the access lines
+included. Artanis' own parameter cannot be swapped that way — a ~sigaction~
+handler runs in a thread of its own, and each worker took its copy of the
+parameter when the thread was spawned — which is why the adapter follows the
+Scriba seam rather than capturing a logger.
+
+Two details, the same as everywhere else in the manual: the level has to be
+passed to the factory, because ~(scriba-auto-logger)~ with the same arguments
+hands back the same memoized logger; and whether a severity is muted was decided
+when that logger was built, so a ~'warning~ logger swapped in stays quiet until
+a ~'debug~ logger replaces it.
+
+** Log the exception where the framework catches it
+:PROPERTIES:
+:CUSTOM_ID: log-the-exception-where-the-framework-catches-it
+:END:
+
+Artanis renders its own error page when a handler raises, and the access line
+then reports the 5xx at ~error~ with the request attached. The handler can add
+the report itself, so the line carries the type, Guile's message and the frames
+that led to the failure:
+
+#+begin_src scheme
+(use-modules (artanis artanis)
+             (scriba auto)
+             (scriba exception))
+
+(get "/orders/:id"
+     (lambda (rc)
+       (with-exception-logging (scriba-auto-logger)
+         (tpl->response "order.tpl" (the-environment)))))
+#+end_src
+
+The exception is logged and then re-raised, so the framework still answers with
+its error page — the log line is in addition to the behaviour, never instead of
+it. [[file:usage.org::#logging-exceptions][Logging Exceptions]] covers the report, the trace and the depth.
+
+** Keep secrets out of the line
+:PROPERTIES:
+:CUSTOM_ID: keep-secrets-out-of-the-line
+:END:
+
+The context of an access line is whatever the request and the handler put there.
+If a handler adds a token or an authorization header to its context, name it
+once, before the server starts, so every worker thread inherits the list:
+
+#+begin_src scheme
+(use-modules ((scriba scriba) #:select (default-redacted-keys)))
+
+;; before (init-server ...)
+(default-redacted-keys '("authorization" "cookie" "token"))
+#+end_src
+
+Masking happens in the engine, before any layout reads the context, so every
+backend masks it and no layout can forget. It does not reach a secret that was
+interpolated into a message, so keep tokens out of format arguments as well.
+
+* Run the example
+:PROPERTIES:
+:CUSTOM_ID: run-the-example
+:END:
+
+[[file:../examples/artanis-logging.scm][=examples/artanis-logging.scm=]] raises the events artanis raises while answering
+a request — no server, one run, every line visible — and installs the adapter
+with the same line an application uses. It needs artanis master on Guile's load
+path; on a Guix that carries master, from the repository root:
+
+#+begin_src shell
+guix shell artanis guile-json guile-redis guile-curl -- \
+  guile -L "$(guix build artanis)/share/guile/site/3.0" -L ./src \
+        examples/artanis-logging.scm
+#+end_src
+
+If the ~artanis~ your Guix packages is still the 1.3.0 release, point ~-L~ at a
+checkout or a build of artanis master instead; there is no ~current-logger~ to
+install into before it.
+
+#+begin_example
+[INFO] [artanis] GET /hello -> 200 text/html [method=GET] [path=/hello] [status=200] [mime=text/html]
+[WARNING] [artanis] GET /missing -> 404 text/html [method=GET] [path=/missing] [status=404] [mime=text/html]
+[ERROR] [artanis] POST /orders -> 500 text/html [method=POST] [path=/orders] [status=500] [mime=text/html]
+[INFO] [artanis] GET /invoices -> 200 text/html [method=GET] [path=/invoices] [status=200] [mime=text/html] [request-id=req-1234]
+[WARNING] [artanis] the pool has 3 connections waiting
+[INFO] [artanis] listening on 8080
+[ERROR] [artanis] a handler raised, the server keeps serving
+[INFO] [artanis] Client `203.0.113.7': handshake accepted [status=101] [client=203.0.113.7] [path=/ws/chat]
+#+end_example

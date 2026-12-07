@@ -175,13 +175,6 @@ message, and only the trace is missing."
                       (string-append indent frame))
                     (exception-report-trace report)) "\n"))
 
-(define (single-line text)
-  "Returns TEXT with every line break replaced by a space.
-
-A syntax error message spans several lines, and a backend that frames one
-message per line cannot carry that break."
-  (string-join (string-split text #\newline) " "))
-
 (define (format-exception-line report)
   "Returns REPORT on one line, for backends that frame one message per line."
   (string-join (cons (single-line (exception-report-message report))

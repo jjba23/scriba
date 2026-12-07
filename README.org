@@ -111,6 +111,10 @@ path — see [[file:docs/usage.org::#hot-reconfiguration][Hot Reconfiguration]].
   a mistyped field name is an error, never a silently blank line.
 - *Any port is a destination.* ~stdout~, ~stderr~, a file port, a socket port,
   or a string port in your tests — all of Guile's I/O is available.
+- *Plugs into Artanis.* One call moves the framework's access lines, warnings
+  and websocket events onto Scriba, at the severity each status deserves and
+  with the request as structured context
+  ([[file:docs/artanis.org][the integration guide]]).
 - *Files that stay manageable.* Size-based rotation with a configurable number
   of backups, UTF-8-correct byte accounting, and an on-demand ~rotate-file!~.
 - *Tiny dependency footprint.* Guile itself plus [[https://github.com/aconchillo/guile-json][guile-json]] at runtime. No
@@ -128,6 +132,7 @@ path — see [[file:docs/usage.org::#hot-reconfiguration][Hot Reconfiguration]].
 - [[file:docs/quick-start.org][Quick Start]] — install, log, run, reconfigure
 - [[file:docs/usage.org][Usage]] — loggers, levels, context, redaction, hot reconfiguration, routing and custom backends
 - [[file:docs/configuration.org][Configuration]] — environment variables, defaults and parameters
+- [[file:docs/artanis.org][Artanis Integration]] — the framework's logger plugin, request context and best practices
 - [[file:docs/why-scriba.org][Why Scriba?]] — motivation, observability and reproducibility
 - [[file:docs/comparisons.org][Compared to Other Logging Libraries]] — features, approach and philosophy
   next to Python, Go, Rust, Node, Java and Elixir, with measured throughput
