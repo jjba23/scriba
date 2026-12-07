@@ -42,7 +42,7 @@ Guix package: ~guile-scriba~
 | You want to…                                   | Scriba gives you…                                                          |
 |------------------------------------------------+----------------------------------------------------------------------------|
 | Understand what your program is doing          | ~log-info~, ~log-warning~, ~log-error~ and friends, with a level hierarchy |
-| Correlate lines with a request                 | ~with-log-context~, or ~(scriba trace)~ for W3C trace ids |
+| Correlate lines with a request                 | ~with-log-context~, or ~(scriba trace)~                                    |
 | Keep a secret out of the log                   | ~default-redacted-keys~ — masks named context values in every backend      |
 | Turn categories of logs on and off             | ~with-log-tags~ plus tag filters, with or without levels                   |
 | See why something failed, not just that it did | ~with-exception-logging~ — type, message and trace, per backend            |

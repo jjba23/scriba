@@ -336,7 +336,8 @@ the line without giving up the key.
 A request's lines are joinable when they share an id. ~(scriba trace)~ reads and
 writes the W3C ~traceparent~ header, opens root and child spans, and adds
 ~trace-id~, ~span-id~ and ~parent-id~ to the context of every line written
-inside ~with-span~ or ~with-traceparent~; ~current-traceparent~ renders the
+inside ~with-span~, ~with-traceparent~ or ~with-trace~; ~current-traceparent~
+renders the
 header a downstream service continues. It is alists and ~parameterize~, with no
 framework import.
 

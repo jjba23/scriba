@@ -17,8 +17,8 @@ request id of your own, and the W3C ~traceparent~ trace — and the limits of
 both.
 
 Nothing here imports a web framework: a header is a string, a trace is an alist
-and binding it is ~parameterize~. The last section wires it into Artanis, and
-[[file:artanis.org][the Artanis guide]] owns the framework side.
+and binding it is ~parameterize~. The boundary section shows where a framework
+adapter fits, and [[file:artanis.org][the Artanis guide]] owns the framework side.
 
 ** The W3C trace context
 :PROPERTIES:
@@ -41,8 +41,10 @@ The ids are lowercase hexadecimal, and neither may be all zeroes. The second id
 belongs to the caller; a service that receives the header opens a span of its
 own below it, and that is what makes a trace a tree rather than a list.
 
-Scriba does not decide whether to sample: it carries the flag through, and an
-operation that wants to sample reads it from the parsed header.
+Scriba does not sample: an adopted trace keeps the caller's flag, and a root
+span started with ~with-span~ is marked sampled, but no destination drops a line
+because of the flag. An operation that wants to sample reads it from the parsed
+header.
 
 ** The module
 :PROPERTIES:
@@ -189,9 +191,8 @@ Not every deployment speaks ~traceparent~, and a correlation id need not be a
 trace. An ~x-request-id~ header is enough to join the lines of one request:
 
 #+begin_src scheme
-(use-modules (scriba scriba)
+(use-modules (artanis logger)
              (scriba artanis)
-
              ((web request) #:select (request-headers)))
 
 (current-logger
@@ -217,8 +218,11 @@ tree matters, an application id when only the join does.
   Malformed values are ignored, never fatal.
 - *The ids are not secrets.* They are written to every line by design. They are
   unique enough to join a request, not random enough to authorize one.
-- *Scriba does not sample.* The flags field travels, so a caller's sampling
-  decision is preserved, but no logger decides to drop a trace.
+- *Only ~traceparent~ is carried.* The companion ~tracestate~ header, where
+  vendors keep their own fields, is neither parsed nor propagated, so a trace
+  that crosses a service relying on it loses that state. The ids still join.
+- *Scriba does not sample.* A caller's flag is preserved on an adopted trace and
+  a root span starts sampled, but no logger decides to drop a trace.
 - *The boundary line has no span of its own.* In a framework that logs after the
   handler returns, the access line names the caller's span as ~parent-id~; the
   handler's ~span-id~ exists only on the lines written inside it. That is a
