@@ -193,7 +193,8 @@ A handler continues the same trace, so its own lines join the access line on
 (get "/orders/:id"
      (lambda (rc)
        (with-traceparent (get-header rc 'traceparent)
-         (log-info logger "rendering the order"))))
+         (log-info logger "rendering the order")
+         (tpl->response "orders.tpl" (the-environment)))))
 #+end_src
 
 A line written inside ~with-traceparent~ adds the handler's own ~span-id~ and
