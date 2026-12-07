@@ -153,15 +153,19 @@ context is gone - has nobody to ask and is logged without a client."
 (define (append-fields context pairs)
   "Returns CONTEXT plus the pairs of PAIRS, keeping the first pair of a key.
 
-The first owner of a key wins, so a request's path is not replaced by a plugin's
-idea of it, a trace id cannot be overwritten by an application that also names
-one, and a JSON line never carries the same key twice."
+A pair whose value is @code{#f} adds nothing: the caller has nothing to say for
+that field, and the line is shorter without it. The first owner of a key wins,
+so a request's path is not replaced by a plugin's idea of it, a trace id cannot
+be overwritten by an application that also names one, and a JSON line never
+carries the same key twice."
   (if pairs
-      (fold (lambda (pair kept)
-              (if (assoc (car pair) kept)
-                  kept
-                  (append kept (list pair))))
-            context pairs)
+      (reverse
+       (fold (lambda (pair kept)
+               (if (or (not (cdr pair))
+                       (assoc (car pair) kept))
+                   kept
+                   (cons pair kept)))
+             (reverse context) pairs))
       context))
 
 (define (event-context blame-who? status mime request client extra meta)
@@ -286,9 +290,10 @@ route context is gone, is logged as it would be without one.
 @var{context} names a procedure that returns an alist to add to every event that
 carries a request: a request id from your proxy, a tenant, the user a middleware
 authenticated. It is applied to the request the way @var{client}'s procedure is,
-and only when there is one; a key the event already describes is not repeated,
-and @code{#:meta} still comes last. A header is client input, so log an id a
-header carries only when the proxy in front of the server sets it.
+and only when there is one; a key the event already describes is not repeated, a
+pair whose value is @code{#f} adds nothing, and @code{#:meta} still comes last.
+A header is client input, so log an id a header carries only when the proxy in
+front of the server sets it.
 
 @var{trace} adopts the request's W3C @code{traceparent} header. With
 @code{#:trace #t}, a valid header adds @code{trace-id} and @code{parent-id} to
@@ -331,5 +336,7 @@ serves requests from several threads and one log line is two writes to the port.
                            (current-logger) fallback))
              (log-call (assq-ref log-calls level)))
         (with-mutex lock
-                    (with-log-context fields
-                                      (log-call resolved message)))))))
+                    (parameterize ((current-log-context
+                                    (append-fields fields
+                                                   (current-log-context))))
+                      (log-call resolved message)))))))

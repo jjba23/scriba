@@ -25,6 +25,7 @@
 (define-module (veritas unit artanis-spec)
   #:use-module (json)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:use-module (web request)
   #:use-module (web uri)
   #:use-module (veritas veritas)
@@ -33,6 +34,7 @@
   #:use-module (scriba json)
   #:use-module (scriba syslog)
   #:use-module (scriba artanis)
+  #:use-module (scriba trace)
   #:export (spec))
 
 (define (console-into port level)
@@ -68,6 +70,20 @@ the one in `current-logger'."
                  #:logger (console-into port level)
                  options))
     (get-output-string port)))
+
+(define (occurrences needle text)
+  "Returns how many times NEEDLE appears in TEXT."
+  (let loop ((start 0) (count 0))
+    (let ((at (string-contains text needle start)))
+      (if at
+          (loop (+ at (string-length needle)) (+ count 1))
+          count))))
+
+(define (trace-key-counts line)
+  "Returns how many trace-id, span-id and parent-id fields LINE carries."
+  (list (occurrences "[trace-id=" line)
+        (occurrences "[span-id=" line)
+        (occurrences "[parent-id=" line)))
 
 (define (json-written-by level call)
   "Returns what CALL logged, parsed from the JSON line it wrote."
@@ -521,6 +537,41 @@ report; this one has both, which is what a request served by artanis carries."
                                                        . "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"))))))
                              #:name
                              "The trace fields come first and the application's cannot overwrite them"))
+
+         (test "An event inside a trace binding names one span"
+               (let ((header
+                      "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"))
+                 (assert-equal #:expect '(1 1 1)
+                               #:got (trace-key-counts
+                                      (line-written-with
+                                       (list #:trace #t)
+                                       'info
+                                       (lambda (log)
+                                         (with-traceparent header
+                                           (log 'client 200 'text/html
+                                                #:request
+                                                (request 'GET "/hello"
+                                                         #:headers
+                                                         `((traceparent
+                                                            . ,header))))))))
+                               #:name
+                               "The adapter's fields replace the binding's trace keys instead of appending a second set")))
+
+         (test "A false field is not a field"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html]\n")
+                             #:got (line-written-with
+                                    (list #:context
+                                          (lambda (request)
+                                            '((request-id . #f))))
+                                    'info
+                                    (lambda (log)
+                                      (log 'client 200 'text/html
+                                           #:request (request 'GET "/hello"))))
+                             #:name
+                             "A context with no value for a field leaves the key off the line"))
 
          (test "Artanis' port argument is ignored"
                (let* ((port (open-output-string))
