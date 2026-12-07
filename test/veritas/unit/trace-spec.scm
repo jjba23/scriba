@@ -214,14 +214,21 @@ outer span, and the line carries one trace id rather than one per binding."
                              #:name
                              "An absent header contributes nothing instead of raising in a request's path"))
 
-         (test "A trace formats back to the header it came from"
+         (test "A trace alist formats as its header"
                (assert-equal #:expect header
                              #:got (format-traceparent
                                     `((trace-id . ,trace-id)
                                       (span-id . ,parent-id)
                                       (flags . "01")))
                              #:name
-                             "Parsing and formatting is one round trip, which is what a proxy forwarding a header needs"))
+                             "A trace this module can send renders as a version 00 header"))
+
+         (test "A parsed header is not a trace to forward"
+               (assert-false
+                (false-if-exception
+                 (format-traceparent (parse-traceparent header)))
+                #:name
+                "The parsed alist names the caller's span; adopting it opens this process's span instead of echoing the caller's"))
 
          (test "The flags default to sampled"
                (assert-equal #:expect header

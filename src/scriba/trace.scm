@@ -50,6 +50,7 @@
 ;;; Code:
 
 (define-module (scriba trace)
+  #:use-module (ice-9 atomic)
   #:use-module (ice-9 threads)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
@@ -72,36 +73,50 @@
 (define (trace-key? key)
   (memq key trace-keys))
 
-;; A private source, so drawing an id never perturbs a program's own random
-;; sequence. These ids join lines, they do not guard anything.
-(define %random-source
-  (make-random-source))
+;; A private source per thread, so drawing an id never perturbs a program's own
+;; random sequence and concurrent draws share no state to serialize. These ids
+;; join lines, they do not guard anything.
+(define %random-state
+  (make-parameter #f))
 
-;; The source is stateful and not thread-safe: two threads drawing at once can
-;; be handed the same number, which would put two requests in one trace. Every
-;; draw takes the lock, and a draw from a process the source was not seeded for
-;; re-seeds first, so a forked worker does not repeat its parent's sequence.
-(define %random-lock
-  (make-mutex))
+;; Seeds created in the same microsecond still have to differ, so each new
+;; source takes the next number as well.
+(define %seed-counter
+  (make-atomic-box 0))
 
-(define %random-pid
-  #f)
+(define (next-seed)
+  (let loop ()
+    (let ((old (atomic-box-ref %seed-counter)))
+      (if (eqv? old
+                (atomic-box-compare-and-swap! %seed-counter old (+ old 1)))
+          (+ old 1)
+          (loop)))))
 
-(define (seed-random-source)
-  (let ((now (gettimeofday))
-        (pid (getpid)))
-    (random-source-pseudo-randomize! %random-source (car now)
-                                     (+ (cdr now) (* pid 7919)))
-    (set! %random-pid pid)))
+;; The value remembers the process and thread it belongs to. A forked worker
+;; inherits only the calling thread's value, and a new thread inherits its
+;; parent's, so a draw that finds another owner seeds its own source instead of
+;; repeating a sequence - no lock, and no lock a fork could leave held.
+(define (seeded-state)
+  (let ((source (make-random-source))
+        (now (gettimeofday)))
+    (random-source-pseudo-randomize! source (car now)
+                                     (+ (cdr now) (* (getpid) 7919)
+                                        (next-seed)))
+    (cons (cons (getpid) (current-thread))
+          (random-source-make-integers source))))
 
-(define %random-integer
-  (random-source-make-integers %random-source))
+(define (random-state)
+  (let ((state (%random-state)))
+    (if (and state
+             (eqv? (car (car state)) (getpid))
+             (eq? (cdr (car state)) (current-thread)))
+        state
+        (let ((state (seeded-state)))
+          (%random-state state)
+          state))))
 
 (define (draw-integer bound)
-  (with-mutex %random-lock
-              (unless (eqv? %random-pid (getpid))
-                (seed-random-source))
-              (%random-integer bound)))
+  ((cdr (random-state)) bound))
 
 (define (hex-digit? char)
   (or (char<=? #\0 char #\9)
@@ -124,10 +139,10 @@
 (define (new-trace-id)
   "Returns a fresh W3C trace id: 32 lowercase hexadecimal digits.
 
-The id is drawn from a private random source seeded from the clock and the
-process id, serialized so handler threads cannot be handed the same number, and
-re-seeded in a forked worker. It identifies a trace, not a caller: it is safe to
-log and must not be treated as a secret."
+The id is drawn from a private random source per thread, so concurrent handlers
+cannot be handed the same number, and a forked worker seeds its own source
+instead of repeating its parent's sequence. It identifies a trace, not a
+caller: it is safe to log and must not be treated as a secret."
   (random-hex-string 32))
 
 (define (new-span-id)
@@ -208,8 +223,12 @@ formatting it back."
 
 @var{trace} is the alist @code{current-trace} holds: @code{trace-id} and
 @code{span-id} are logged, @code{parent-id} too when there is one, and
-@code{flags} travels in the header for the next service. The trace fields replace the ones an enclosing binding
-added, so a nested span has one id pair on the line rather than two."
+@code{flags} travels in the header for the next service. The trace fields
+replace the ones an enclosing binding added, so a nested span has one id pair on
+the line rather than two. A header parsed by @code{parse-traceparent} is not an
+argument for this function: it names the caller's span as @code{parent-id} and
+has no @code{span-id}, so adopt it with @code{with-traceparent}, which opens a
+span of this process."
   (parameterize ((current-trace trace)
                  (current-log-context
                   (append (trace-fields trace)

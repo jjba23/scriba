@@ -64,7 +64,7 @@ pinned Guix environment in ~channels.scm~ + ~manifest.scm~):
 :CUSTOM_ID: tests
 :END:
 
-The suite is written with [[https://codeberg.org/jjba23/veritas][Veritas]]: fourteen spec files, 178 tests and 250
+The suite is written with [[https://codeberg.org/jjba23/veritas][Veritas]]: fourteen spec files, 179 tests and 251
 assertions, covering the severity matrix, tag and context filters, layout
 rendering and validation, JSON structure, syslog priorities, ANSI escapes, file
 rotation, UTF-8 byte accounting, exception reports and traces, environment
