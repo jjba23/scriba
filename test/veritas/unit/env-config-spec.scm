@@ -124,4 +124,6 @@ returns everything that reached the logger's string port."
                 "Does not leak the human console timestamp format into syslog"))))
 
 (define (spec)
-  (veritas-run env-suite))
+  ;; The top level as well: a suite-level flag serializes the cases but still
+  ;; runs the suite in the fiber scheduler, next to the other files' threads.
+  (veritas-run #:concurrent? #f env-suite))
