@@ -65,6 +65,12 @@
   #:use-module (scriba auto)
   #:export (make-artanis-logger))
 
+;; Every adapter instance writes through one lock. A program can replace an
+;; adapter while the previous one still logs, and one event is two writes to the
+;; port; a per-instance lock would let two adapters interleave them.
+(define write-lock
+  (make-mutex))
+
 ;; The log call of every severity, kept as data so an event selects one instead
 ;; of the adapter repeating a `case' over the same seven procedures.
 (define log-calls
@@ -150,19 +156,34 @@ context is gone - has nobody to ask and is logged without a client."
                 (client request))
            (request-client request))))
 
+(define (field-name key)
+  "Returns KEY as the name every layout renders it with.
+
+A symbol and a string with the same spelling become one field, on a console line
+and in a JSON object alike; comparing the rendered name keeps a request field
+from appearing twice because metadata spelled its key differently."
+  (if (symbol? key) (symbol->string key) key))
+
+(define (field-present? key fields)
+  "Is there a pair in FIELDS whose rendered key is KEY's?"
+  (any (lambda (pair)
+         (equal? (field-name key) (field-name (car pair))))
+       fields))
+
 (define (append-fields context pairs)
   "Returns CONTEXT plus the pairs of PAIRS, keeping the first pair of a key.
 
 A pair whose value is @code{#f} adds nothing: the caller has nothing to say for
 that field, and the line is shorter without it. The first owner of a key wins,
-so a request's path is not replaced by a plugin's idea of it, a trace id cannot
-be overwritten by an application that also names one, and a JSON line never
-carries the same key twice."
+where a symbol and a string that render to the same name are one key, so a
+request's path is not replaced by metadata spelling it differently, a trace id
+cannot be overwritten by an application that also names one, and a JSON object
+never carries the same member twice."
   (if pairs
       (reverse
        (fold (lambda (pair kept)
                (if (or (not (cdr pair))
-                       (assoc (car pair) kept))
+                       (field-present? (car pair) kept))
                    kept
                    (cons pair kept)))
              (reverse context) pairs))
@@ -266,14 +287,16 @@ the console gets no blank line and syslog gets one record.
 
 @var{logger} defaults to the logger the program resolves: Scriba's
 @code{current-logger} when one was set with @code{set-current-logger!}, and the
-auto-configured logger otherwise, built once when the adapter is built.
-Following that seam rather than capturing one logger while the adapter is built
-is what lets a @code{SIGHUP} handler change the level of a running server,
-access lines included: @code{set-current-logger!} replaces a value that every
-thread reads on its next line, while artanis copied its parameter into each
-worker thread when the thread was spawned. Pass @var{logger} to pin one backend
-instead, for a program that routes the framework's events somewhere of their
-own.
+auto-configured logger otherwise, built once, on the first event that finds
+neither. Building it only then keeps an adapter installable while the program
+already has a logger, and keeps an auto-configured file backend from touching
+that logger's rotation policy before it is ever used. Following that seam
+rather than capturing one logger while the adapter is built is what lets a
+@code{SIGHUP} handler change the level of a running server, access lines
+included: @code{set-current-logger!} replaces a value that every thread reads on
+its next line, while artanis copied its parameter into each worker thread when
+the thread was spawned. Pass @var{logger} to pin one backend instead, for a
+program that routes the framework's events somewhere of their own.
 
 @var{client} names a procedure that returns the address to log for a request,
 for a deployment behind a reverse proxy: the socket's peer is then the proxy,
@@ -290,10 +313,11 @@ route context is gone, is logged as it would be without one.
 @var{context} names a procedure that returns an alist to add to every event that
 carries a request: a request id from your proxy, a tenant, the user a middleware
 authenticated. It is applied to the request the way @var{client}'s procedure is,
-and only when there is one; a key the event already describes is not repeated, a
-pair whose value is @code{#f} adds nothing, and @code{#:meta} still comes last.
-A header is client input, so log an id a header carries only when the proxy in
-front of the server sets it.
+and only when there is one; a key the event already describes is not repeated,
+even when the application spells it as a string, because both render to one
+name. A pair whose value is @code{#f} adds nothing, and @code{#:meta} still
+comes last. A header is client input, so log an id a header carries only when
+the proxy in front of the server sets it.
 
 @var{trace} adopts the request's W3C @code{traceparent} header. With
 @code{#:trace #t}, a valid header adds @code{trace-id} and @code{parent-id} to
@@ -307,11 +331,17 @@ that overwrites @code{traceparent}, not on a server a client reaches directly.
 Two arguments of an artanis log call are accepted and put to work rather than
 ignored: @code{#:msg} becomes the message and @code{#:meta} joins the context.
 @code{#:port} is accepted and ignored, because a Scriba logger already owns its
-destination. The line is written under the adapter's own mutex, because artanis
-serves requests from several threads and one log line is two writes to the port."
-  (let ((fallback (and (not logger)
-                       (scriba-auto-logger)))
-        (lock (make-mutex)))
+destination. The line is written under one mutex shared by every adapter,
+because artanis serves requests from several threads and one log line is two
+writes to the port."
+  (let ((fallback #f)
+        (fallback-lock (make-mutex)))
+    (define (resolved-fallback)
+      (or fallback
+          (with-mutex fallback-lock
+                      (unless fallback
+                        (set! fallback (scriba-auto-logger)))
+                      fallback)))
     (lambda* (blame-who? status
                          mime
                          #:key (port #f)
@@ -333,9 +363,10 @@ serves requests from several threads and one log line is two writes to the port.
                                     meta))
              (message (event-message blame-who? status mime request msg))
              (resolved (or logger
-                           (current-logger) fallback))
+                           (current-logger)
+                           (resolved-fallback)))
              (log-call (assq-ref log-calls level)))
-        (with-mutex lock
+        (with-mutex write-lock
                     (parameterize ((current-log-context
                                     (append-fields fields
                                                    (current-log-context))))

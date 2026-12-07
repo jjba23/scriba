@@ -43,6 +43,9 @@
                          #:level level
                          #:layout '(level name message context)))
 
+(define traceparent-header
+  "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+
 (define* (request method path #:key (headers '()))
   "Returns the request artanis would hand a logger for PATH, with HEADERS.
 
@@ -93,6 +96,15 @@ the one in `current-logger'."
                                         #:out-port port
                                         #:layout '(level message context))))
     (json-string->scm (get-output-string port))))
+
+(define (raw-json-written-by level call)
+  "Returns the JSON line CALL logged, before it is parsed."
+  (let ((port (open-output-string)))
+    (call (make-artanis-logger
+           #:logger (scriba-json-logger #:level level
+                                        #:out-port port
+                                        #:layout '(level message context))))
+    (get-output-string port)))
 
 (define (syslog-written-by call)
   "Returns the syslog record CALL wrote."
@@ -250,18 +262,17 @@ report; this one has both, which is what a request served by artanis carries."
                              "Context bound when the adapter logs is on the line, which is the mechanics a middleware or a wrapper relies on"))
 
          (test "Redaction applies to the access line"
-               (let ((line (parameterize ((default-redacted-keys '("token")))
-                             (line-written-by 'info
-                                              (lambda (log)
-                                                (with-log-context '((token
-                                                                     . "s3cr3t"))
-                                                  (log 'client 200
-                                                       'text/html
-                                                       #:request (request 'GET
-                                                                          "/hello"))))))))
-                 (assert-false (string-contains line "s3cr3t")
-                               #:name
-                               "The adapter logs through the engine, so a context key masked with default-redacted-keys never reaches the line")))
+               (assert-false
+                (string-contains
+                 (parameterize ((default-redacted-keys '("token")))
+                   (line-written-by 'info
+                                    (lambda (log)
+                                      (with-log-context '((token . "s3cr3t"))
+                                        (log 'client 200 'text/html
+                                             #:request (request 'GET "/hello"))))))
+                 "s3cr3t")
+                #:name
+                "The adapter logs through the engine, so a context key masked with default-redacted-keys never reaches the line"))
 
          (test "Metadata the request already describes is not duplicated"
                (assert-equal #:expect
@@ -280,6 +291,49 @@ report; this one has both, which is what a request served by artanis carries."
                                                                      . "10.0.0.1")))))
                              #:name
                              "A metadata key the event already describes keeps the request's value, so a JSON line has one path"))
+
+         (test "Metadata with a string key is not duplicated"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html]\n")
+                             #:got (line-written-by 'info
+                                                    (lambda (log)
+                                                      (log 'client 200 'text/html
+                                                           #:request (request 'GET "/hello")
+                                                           #:meta '(("path" . "/elsewhere")))))
+                             #:name
+                             "A string key and its symbol spelling render to one name, so the request keeps its path"))
+
+         (test "An application context with a string key cannot shadow a request field"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html] [request-id=req-1]\n")
+                             #:got (line-written-with
+                                    (list #:context
+                                          (lambda (request)
+                                            '(("path" . "/elsewhere")
+                                              ("request-id" . "req-1"))))
+                                    'info
+                                    (lambda (log)
+                                      (log 'client 200 'text/html
+                                           #:request (request 'GET "/hello"))))
+                             #:name
+                             "The request's own field wins whichever spelling the context used"))
+
+         (test "A string-keyed metadata field stays one JSON member"
+               (assert-equal #:expect 1
+                             #:got (occurrences
+                                    "\"path\":\"/hello\""
+                                    (raw-json-written-by
+                                     'info
+                                     (lambda (log)
+                                       (log 'client 200 'text/html
+                                            #:request (request 'GET "/hello")
+                                            #:meta '(("path" . "/elsewhere"))))))
+                             #:name
+                             "The metadata's string key cannot become a second JSON path member"))
 
          (test "The client address comes from the request's socket"
                (assert-equal #:expect
@@ -337,65 +391,65 @@ report; this one has both, which is what a request served by artanis carries."
                              "A trailing newline from the framework would be a second RFC 5424 record"))
 
          (test "The adapter follows Scriba's current-logger seam"
-               (let ((port (open-output-string)))
-                 (dynamic-wind
-                   (lambda () #t)
-                   (lambda ()
-                     (set-current-logger! (console-into port 'info))
-                     (let ((log (make-artanis-logger)))
-                       (log 'client 200 'text/html
-                            #:request (request 'GET "/hello"))
-                       (set-current-logger! (console-into port 'warning))
-                       (log 'client 200 'text/html
-                            #:request (request 'GET "/quiet"))
-                       (log 'client 500 'text/html
-                            #:request (request 'GET "/loud"))))
-                   (lambda () (set-current-logger! #f)))
-                 (assert-equal #:expect
-                               (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
-                                              " [method=GET] [path=/hello] [status=200]"
-                                              " [mime=text/html]\n"
-                                              "[ERROR] [artanis] GET /loud -> 500 text/html"
-                                              " [method=GET] [path=/loud] [status=500]"
-                                              " [mime=text/html]\n")
-                               #:got (get-output-string port)
-                               #:name
-                               "An adapter built without #:logger logs through the seam, and a swap changes what it emits")))
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html]\n"
+                                            "[ERROR] [artanis] GET /loud -> 500 text/html"
+                                            " [method=GET] [path=/loud] [status=500]"
+                                            " [mime=text/html]\n")
+                             #:got (let ((port (open-output-string)))
+                                     (dynamic-wind
+                                       (lambda () #t)
+                                       (lambda ()
+                                         (set-current-logger! (console-into port 'info))
+                                         (let ((log (make-artanis-logger)))
+                                           (log 'client 200 'text/html
+                                                #:request (request 'GET "/hello"))
+                                           (set-current-logger! (console-into port 'warning))
+                                           (log 'client 200 'text/html
+                                                #:request (request 'GET "/quiet"))
+                                           (log 'client 500 'text/html
+                                                #:request (request 'GET "/loud"))))
+                                       (lambda () (set-current-logger! #f)))
+                                     (get-output-string port))
+                             #:name
+                             "An adapter built without #:logger logs through the seam, and a swap changes what it emits"))
 
          (test "A client procedure names the real client behind a proxy"
-               (let ((port (open-output-string)))
-                 ((make-artanis-logger #:logger (console-into port 'info)
-                                       #:client (lambda (request)
-                                                  "203.0.113.7"))
-                  'client 200 'text/html
-                  #:request (request 'GET "/hello"))
-                 (assert-equal #:expect
-                               (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
-                                              " [client=203.0.113.7] [method=GET] [path=/hello]"
-                                              " [status=200] [mime=text/html]\n")
-                               #:got (get-output-string port)
-                               #:name
-                               "A deployment behind nginx logs the client its proxy names, not the proxy's own socket")))
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [client=203.0.113.7] [method=GET] [path=/hello]"
+                                            " [status=200] [mime=text/html]\n")
+                             #:got (line-written-with
+                                    (list #:client (lambda (request)
+                                                     "203.0.113.7"))
+                                    'info
+                                    (lambda (log)
+                                      (log 'client 200 'text/html
+                                           #:request (request 'GET "/hello"))))
+                             #:name
+                             "A deployment behind nginx logs the client its proxy names, not the proxy's own socket"))
 
          (test "A client procedure is not consulted without a request"
-               (let ((port (open-output-string)))
-                 (let ((log (make-artanis-logger
-                             #:logger (console-into port 'info)
-                             #:client (lambda (request)
-                                        (assq-ref (request-headers request)
-                                                  'x-real-ip)))))
-                   (log 'warn #f #f #:msg "the pool is full")
-                   (log 'status #f #f #:msg "listening on 8080")
-                   (log 'websocket #f #f
-                        #:msg "Client closed"
-                        #:meta '((path . "/ws"))))
-                 (assert-equal #:expect
-                               (string-append "[WARNING] [artanis] the pool is full\n"
-                                              "[INFO] [artanis] listening on 8080\n"
-                                              "[WARNING] [artanis] Client closed [path=/ws]\n")
-                               #:got (get-output-string port)
-                               #:name
-                               "A rate-limiter warning or a websocket failure logs through a client procedure, instead of raising wrong-type-argument on #f")))
+               (assert-equal #:expect
+                             (string-append "[WARNING] [artanis] the pool is full\n"
+                                            "[INFO] [artanis] listening on 8080\n"
+                                            "[WARNING] [artanis] Client closed [path=/ws]\n")
+                             #:got (line-written-with
+                                    (list #:client
+                                          (lambda (request)
+                                            (assq-ref (request-headers request)
+                                                      'x-real-ip)))
+                                    'info
+                                    (lambda (log)
+                                      (log 'warn #f #f #:msg "the pool is full")
+                                      (log 'status #f #f #:msg "listening on 8080")
+                                      (log 'websocket #f #f
+                                           #:msg "Client closed"
+                                           #:meta '((path . "/ws")))))
+                             #:name
+                             "A rate-limiter warning or a websocket failure logs through a client procedure, instead of raising wrong-type-argument on #f"))
 
          (test "A client procedure that declines falls back to the socket's peer"
                (assert-equal #:expect
@@ -539,23 +593,21 @@ report; this one has both, which is what a request served by artanis carries."
                              "The trace fields come first and the application's cannot overwrite them"))
 
          (test "An event inside a trace binding names one span"
-               (let ((header
-                      "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"))
-                 (assert-equal #:expect '(1 1 1)
-                               #:got (trace-key-counts
-                                      (line-written-with
-                                       (list #:trace #t)
-                                       'info
-                                       (lambda (log)
-                                         (with-traceparent header
-                                           (log 'client 200 'text/html
-                                                #:request
-                                                (request 'GET "/hello"
-                                                         #:headers
-                                                         `((traceparent
-                                                            . ,header))))))))
-                               #:name
-                               "The adapter's fields replace the binding's trace keys instead of appending a second set")))
+               (assert-equal #:expect '(1 1 1)
+                             #:got (trace-key-counts
+                                    (line-written-with
+                                     (list #:trace #t)
+                                     'info
+                                     (lambda (log)
+                                       (with-traceparent traceparent-header
+                                         (log 'client 200 'text/html
+                                              #:request
+                                              (request 'GET "/hello"
+                                                       #:headers
+                                                       `((traceparent
+                                                          . ,traceparent-header))))))))
+                             #:name
+                             "The adapter's fields replace the binding's trace keys instead of appending a second set"))
 
          (test "A false field is not a field"
                (assert-equal #:expect
@@ -574,27 +626,29 @@ report; this one has both, which is what a request served by artanis carries."
                              "A context with no value for a field leaves the key off the line"))
 
          (test "Artanis' port argument is ignored"
-               (let* ((port (open-output-string))
-                      (elsewhere (open-output-string)))
-                 ((make-artanis-logger #:logger (console-into port 'info))
-                  'client 200 'text/html
-                  #:request (request 'GET "/hello")
-                  #:port elsewhere)
-                 (assert-equal #:expect ""
-                               #:got (get-output-string elsewhere)
-                               #:name
-                               "A Scriba logger owns its destination, so the adapter writes to it and not to the port artanis passes")))
+               (assert-equal #:expect ""
+                             #:got (let* ((port (open-output-string))
+                                          (elsewhere (open-output-string)))
+                                     ((make-artanis-logger
+                                       #:logger (console-into port 'info))
+                                      'client 200 'text/html
+                                      #:request (request 'GET "/hello")
+                                      #:port elsewhere)
+                                     (get-output-string elsewhere))
+                             #:name
+                             "A Scriba logger owns its destination, so the adapter writes to it and not to the port artanis passes"))
 
          (test "The JSON backend receives the request as fields"
-               (let ((line (json-written-by 'info
-                                            (lambda (log)
-                                              (log 'client 200 'text/html
-                                                   #:request (request 'GET
-                                                                      "/hello?a=1"))))))
-                 (assert-equal #:expect 200
-                               #:got (assoc-ref line "status")
-                               #:name
-                               "The status is a JSON number, ready to be grouped by an indexer")))))
+               (assert-equal #:expect 200
+                             #:got (assoc-ref
+                                    (json-written-by
+                                     'info
+                                     (lambda (log)
+                                       (log 'client 200 'text/html
+                                            #:request (request 'GET "/hello?a=1"))))
+                                    "status")
+                             #:name
+                             "The status is a JSON number, ready to be grouped by an indexer"))))
 
 (define (spec)
   (veritas-run artanis-suite))
