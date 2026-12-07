@@ -62,7 +62,7 @@ The image's entry point is Guile, with scriba on its load path, which makes it u
 :PROPERTIES:
 :CUSTOM_ID: as-a-distribution-package
 :END:
-*Debian, openSUSE and Arch* each get the project through their own package manager.  Packaging lives in this repository under ~packaging/~ and is pinned to the same release tag, so the recipes and the sources they build are versioned together.
+*Debian, openSUSE and Arch* each get the project through their own package manager.  Packaging lives in this repository under ~packaging/~ and travels with the release tag, so the recipes and the sources they build are versioned together.  The Arch recipe's source checksum is pinned from the published archive after the tag.
 
 None of the three archives ships scriba yet, so these are recipes to build rather than packages to install from a mirror:
 
