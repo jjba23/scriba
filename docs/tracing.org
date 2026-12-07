@@ -154,10 +154,11 @@ both take the header from the request rather than from a handler:
 - read your own header and add its fields with the adapter's ~#:context~
   procedure, which receives the request and returns an alist.
 
-If an id is generated *inside* the handler instead, the framework's own access
-line cannot see it: the line is written after the handler's dynamic extent has
-ended. Handler lines can still carry it with ~with-log-context~, but they join
-the access line only by path and time. For a real join, have the proxy or the
+If an id is generated *inside* the handler instead, a framework that writes its
+access line after the handler returns cannot see it — Artanis does, and its line
+is written after the handler's dynamic extent has ended. Handler lines can still
+carry the id with ~with-log-context~, but they join the access line only by path
+and time. For a real join, have the proxy or the
 caller send the id — ~traceparent~ or an ~x-request-id~ of your own — and read it
 at both places.
 

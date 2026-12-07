@@ -760,4 +760,6 @@ Artanis does: ~(scriba artanis)~ returns a logger for the ~current-logger~
 parameter of ~(artanis logger)~, and one call installs it. The
 [[file:artanis.org][Artanis Integration]] guide covers what each event becomes, the request context
 an access line carries, and the practices worth knowing — levels per
-environment, filters, a reverse proxy, hot reconfiguration and redaction.
+environment, filters, a reverse proxy, hot reconfiguration and redaction. The
+access line is the event worth correlating, and [[file:artanis.org::#correlating-a-request][Correlating a request]] shows
+how the adapter's ~#:trace~ and ~#:context~ options put a request's id there.

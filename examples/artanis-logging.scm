@@ -67,7 +67,8 @@
 
 ;; Context bound around the call is on the line. A handler's own binding unwinds
 ;; before the framework logs the response, so an id on the access line takes a
-;; wrapper that logs it inside such a binding, which is this shape.
+;; wrapper that logs it inside such a binding, which is this shape. The adapter's
+;; #:context option reads such an id from the request instead, without a wrapper.
 (with-log-context '((request-id . "req-1234"))
   (artanis-log 'client 200 'text/html #:request (served-request 'GET "/invoices")))
 
