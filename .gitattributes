@@ -1,1 +1,2 @@
 packaging/ export-ignore
+*.scm     linguist-language=Scheme
