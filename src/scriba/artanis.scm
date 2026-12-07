@@ -178,36 +178,31 @@ pair out of a destination that would spell it like one already there."
          (same-field? key (car pair)))
        fields))
 
-(define (append-fields context pairs)
-  "Returns CONTEXT plus the pairs of PAIRS, keeping the first pair of a key.
+(define (unique-fields context)
+  "Returns CONTEXT with the first pair of each name a destination would spell.
 
-A pair whose value is @code{#f} adds nothing: the caller has nothing to say for
-that field, and the line is shorter without it. The first owner of a key wins,
-where keys a destination would spell alike are one key, so a request's path is
-not replaced by metadata spelling it differently and a trace id cannot be
-overwritten by an application that also names one."
-  (if pairs
-      (reverse
-       (fold (lambda (pair kept)
-               (if (or (not (cdr pair))
-                       (field-present? (car pair) kept))
-                   kept
-                   (cons pair kept)))
-             (reverse context) pairs))
-      context))
-
-(define (dedupe-fields context)
-  "Returns CONTEXT with one pair per name a destination would spell.
-
-The first pair wins, so a console line and a JSON object carry one member per
-field even when the application bound both spellings of a key, which the
-adapter's own merge cannot see."
+The first pair wins, so a request's path is not replaced by metadata spelling it
+differently, a trace id cannot be overwritten by an application that also names
+one, and a duplicate the application bound with @code{with-log-context} cannot
+reach the line."
   (reverse
    (fold (lambda (pair kept)
            (if (field-present? (car pair) kept)
                kept
                (cons pair kept)))
          '() context)))
+
+(define (append-fields context pairs)
+  "Returns CONTEXT plus the pairs of PAIRS, keeping the first pair of a key.
+
+A pair whose value is @code{#f} adds nothing: the caller has nothing to say for
+that field, and the line is shorter without it. The merged context keeps one
+pair per name a destination would spell."
+  (unique-fields
+   (append context
+           (if pairs
+               (filter (lambda (pair) (cdr pair)) pairs)
+               '()))))
 
 (define (event-context blame-who? status mime request client extra meta)
   "Returns the context pairs of an artanis event.
@@ -389,7 +384,6 @@ held."
              (log-call (assq-ref log-calls level)))
         (with-mutex write-lock
                     (parameterize ((current-log-context
-                                    (dedupe-fields
-                                     (append-fields fields
-                                                    (current-log-context)))))
+                                    (append-fields fields
+                                                   (current-log-context))))
                       (log-call resolved message)))))))
