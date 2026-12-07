@@ -87,8 +87,8 @@ from the event instead of asking the application to choose one:
 
 | artanis event    | when                                         | Scriba level                                     |
 |------------------+----------------------------------------------+--------------------------------------------------|
-| ~client~         | every response, with its status              | 2xx and 3xx ~info~, 4xx ~warning~, 5xx ~error~    |
-| ~server~         | the framework's own 5xx, without a request   | by that status, as above                         |
+| ~client~         | every response but a preflight               | 2xx and 3xx ~info~, 4xx ~warning~, 5xx ~error~    |
+| ~server~         | an error page, without a request             | by that status, as above                         |
 | ~websocket~      | a handshake, or a failure after one          | 101 and anything under 400 ~info~, 4xx ~warning~, 5xx ~error~, a failure without a status ~warning~ |
 | ~warn~           | ~artanis-warn~, the rate limiter             | ~warning~                                        |
 | ~status~         | ~artanis-status~                             | ~info~                                           |
@@ -105,9 +105,10 @@ log is read in:
 #+end_example
 
 Artanis logs a client event only for a response that declares a content type, and
-it supplies one for every response it builds, so an HTTP line carries a MIME. A
-websocket handshake has none, which is why its line shows ~[status=101]~ and no
-~[mime=...]~.
+~return-response~ supplies one for every response it builds, so an HTTP line
+carries a MIME. An ~OPTIONS~ preflight is answered without passing through
+~return-response~, so it leaves no access line. A websocket handshake has no
+MIME, which is why its line shows ~[status=101]~ and no ~[mime=...]~.
 
 The rest of an event is context, and every backend renders it the way it renders
 any other context: inlined fields in JSON, structured data in syslog, key/value

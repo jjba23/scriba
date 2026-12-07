@@ -19,11 +19,12 @@
 
 ;;; Commentary:
 ;;
-;; Text helpers shared by the modules that frame a message for a destination
-;; counting lines. `single-line' has one owner: an exception report flattened
-;; for syslog and an artanis message flattened for a console or a syslog record
-;; are the same problem, and neither `(scriba exception)' nor `(scriba artanis)'
-;; sits below the other, so the helper lives here rather than in the engine.
+;; Text helpers shared by the modules that frame a message for a destination that
+;; counts lines. `single-line' has one owner: an exception report for syslog and
+;; an artanis message for a console or a syslog record are the same problem.
+;; `(scriba layout)' cannot host it - it imports `(scriba exception)' for the
+;; trace rendering, so exception importing layout back would cycle - and exception
+;; hosting it would pull `(system vm program)' into every framing adapter.
 ;; `(scriba scriba)' stays about logging, not about text.
 
 ;;; Code:

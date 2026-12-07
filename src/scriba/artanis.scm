@@ -237,13 +237,13 @@ From then on every event artanis routes through its logger goes through Scriba:
 the access line of a response, a warning from the rate limiter, a websocket
 handshake or failure, and the status and error messages the framework raises
 itself. The notes artanis still writes straight to its ports - the `[Client]'
-line it prints for every request, the page it renders for an exception - never
-reach the seam and do not move. Each one is logged at
-the severity its event deserves - see @code{event-level} - and carries the
-request's peer, method, path, query, status and MIME type as context, plus the
-metadata artanis attached to it. One event is one line: the `~%' artanis ends
-its own messages with is dropped or turned into a space, so the console gets no
-blank line and syslog gets one record.
+line it prints for every request, the `[EXCEPTION]' and `[SERVER ERROR]' notes
+its error handler writes to stderr - never reach the seam and do not move. Each
+event is logged at the severity it deserves - see @code{event-level} - and
+carries the request's peer, method, path, query, status and MIME type as
+context, plus the metadata artanis attached to it. One event is one line: the
+`~%' artanis ends its own messages with is dropped or turned into a space, so
+the console gets no blank line and syslog gets one record.
 
 @var{logger} defaults to the logger the program resolves: Scriba's
 @code{current-logger} when one was set with @code{set-current-logger!}, and the
