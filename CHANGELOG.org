@@ -7,6 +7,12 @@ Notable changes to Scriba, newest first. Titles are git tags
 ([[https://codeberg.org/jjba23/scriba/tags][codeberg.org/jjba23/scriba/tags]]); releases before 0.4.0 predate this file,
 so their commit log and tag message are the record.
 
+* 1.2.0 (2026-12-07)
+
+** Changed
+
+- Add the Artanis adapter: ~(scriba artanis)~ installs Scriba as the framework's pluggable logger, turns access lines, warnings and websocket failures into Scriba events that carry the request's fields and application context, and adopts the request's W3C trace with ~#:trace #t~.  Add ~(scriba trace)~, the framework-neutral half that reads and writes ~traceparent~, opens root and child spans, and puts ~trace-id~, ~span-id~ and ~parent-id~ on the lines written inside them.  The Artanis integration guide and the tracing guide document both; the adapter needs Artanis master, since its pluggable logger is not in the 1.3.0 release.
+
 * 1.1.9 (2026-12-02)
 
 ** Changed

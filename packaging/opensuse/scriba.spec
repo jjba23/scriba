@@ -20,7 +20,7 @@
 %global debug_package %{nil}
 
 Name:           scriba
-Version:        1.1.9
+Version:        1.2.0
 Release:        0
 Summary:        Structured logging framework for Guile Scheme
 License:        MIT
@@ -80,6 +80,8 @@ done
 %{_libdir}/guile/3.0/site-ccache/scriba
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.2.0
+- Add the Artanis adapter: ~(scriba artanis)~ installs Scriba as the framework's pluggable logger, turns access lines, warnings and websocket failures into Scriba events that carry the request's fields and application context, and adopts the request's W3C trace with ~#:trace #t~.  Add ~(scriba trace)~, the framework-neutral half that reads and writes ~traceparent~, opens root and child spans, and puts ~trace-id~, ~span-id~ and ~parent-id~ on the lines written inside them.  The Artanis integration guide and the tracing guide document both; the adapter needs Artanis master, since its pluggable logger is not in the 1.3.0 release.
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.1.9
 - The channel is pinned at jointhefreeworld 2.0.10, which carries guile-dokgen 0.23.8: a reference page asks for its manual's index once for the page rather than once per definition.
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 1.1.8
