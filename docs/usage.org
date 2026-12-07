@@ -727,7 +727,8 @@ error	2026-10-18T17:49:47+0200	failed after 3 attempts
 Useful building blocks from ~(scriba layout)~: ~format-plain-time~,
 ~format-context~, ~format-tags~, ~format-name~, ~make-text-printer~. From
 ~(scriba scriba)~: ~make-filtered-logger~, ~format-log-message~,
-~single-line~, ~write-log-line~, ~memoize-logger~.
+~write-log-line~, ~memoize-logger~. ~single-line~, from ~(scriba text)~, flattens
+a multi-line message for a destination that frames one record per line.
 
 ** Frameworks
 :PROPERTIES:

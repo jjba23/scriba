@@ -58,6 +58,8 @@
   #:use-module (scriba scriba)
   #:use-module ((scriba layout)
                 #:select (display->string))
+  #:use-module ((scriba text)
+                #:select (single-line))
   #:use-module (scriba auto)
   #:export (make-artanis-logger))
 

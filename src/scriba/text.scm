@@ -1,0 +1,45 @@
+;; scriba
+
+;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+;; scriba is released under the MIT License.
+;;
+;; Permission is hereby granted, free of charge, to any person obtaining a copy
+;; of this software and associated documentation files (the "Software"), to deal
+;; in the Software without restriction, including without limitation the rights
+;; to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+;; copies of the Software, and to permit persons to whom the Software is
+;; furnished to do so, subject to the following conditions:
+;;
+;; The above copyright notice and this permission notice shall be included in
+;; all copies or substantial portions of the Software.
+;;
+;; THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.  See the
+;; LICENSE file for the full text.
+
+;;; Commentary:
+;;
+;; Text helpers shared by the modules that frame a message for a destination
+;; counting lines. `single-line' has one owner: an exception report flattened
+;; for syslog and an artanis message flattened for a console or a syslog record
+;; are the same problem, and neither `(scriba exception)' nor `(scriba artanis)'
+;; sits below the other, so the helper lives here rather than in the engine.
+;; `(scriba scriba)' stays about logging, not about text.
+
+;;; Code:
+
+(define-module (scriba text)
+  #:use-module (srfi srfi-13)
+  #:export (single-line))
+
+(define (single-line text)
+  "Returns @var{text} on one line, without surrounding whitespace.
+
+A message that spans several lines - Guile's rendering of a syntax error, for
+one - cannot reach a destination that frames one record per line unchanged, and
+the whitespace around it is not part of the message either."
+  (string-trim-both
+   (string-map (lambda (char)
+                 (if (or (char=? char #\newline) (char=? char #\return))
+                     #\space char))
+               text)))

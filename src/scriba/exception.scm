@@ -45,6 +45,7 @@
   #:use-module (srfi srfi-9)
   #:use-module (system vm program)
   #:use-module (scriba scriba)
+  #:use-module (scriba text)
   #:export (make-exception-report exception-report?
                                   exception-report-type
                                   exception-report-message

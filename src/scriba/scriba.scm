@@ -53,7 +53,6 @@
 (define-module (scriba scriba)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-13)
   #:use-module (ice-9 match)
   #:use-module (ice-9 atomic)
   #:export (make-filtered-logger log-trace
@@ -89,7 +88,6 @@
                                  default-line-ending
                                  write-log-line
                                  format-log-message
-                                 single-line
                                  with-log-context
                                  with-log-tags
                                  current-log-context
@@ -170,18 +168,6 @@ instead of being interpreted as a (likely invalid) format directive."
     ((string? msg)
      msg)
     (else (format #f "~a" msg))))
-
-(define (single-line text)
-  "Returns @var{text} on one line, without surrounding whitespace.
-
-A message that spans several lines - Guile's rendering of a syntax error, for
-one - cannot reach a destination that frames one record per line unchanged, and
-the whitespace around it is not part of the message either."
-  (string-trim-both
-   (string-map (lambda (char)
-                 (if (or (char=? char #\newline) (char=? char #\return))
-                     #\space char))
-               text)))
 
 (define (tag-match? filter-tags current-tags)
   "Determine if the current execution context satisfies the logger's tag filter.

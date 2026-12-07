@@ -18,6 +18,7 @@
 scriba/
 ├── src/scriba/        the library
 │   ├── scriba.scm     core: records, levels, filters, context, memoization
+│   ├── text.scm       one-line framing of a message
 │   ├── layout.scm     shared text formatting (timestamps, tags, context)
 │   ├── exception.scm  exception reports and their per-backend rendering
 │   ├── console.scm    plaintext console backend
