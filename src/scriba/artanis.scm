@@ -41,7 +41,7 @@
 ;; flowchart LR
 ;;   event["artanis-log 'client 404 'text/html"] --> plugin["make-artanis-logger"]
 ;;   plugin --> level["status -&gt; level<br/>404 becomes warning"]
-;;   level --> ctx["request -&gt; context<br/>client, method, path, status"]
+;;   level --> ctx["one event-context<br/>client, method, path, status"]
 ;;   ctx --> sink["the Scriba logger<br/>console, JSON, syslog or file"]
 ;;
 ;;   classDef hot fill:#0b1f12,stroke:#39ff14,stroke-width:2px,color:#b6ffbe
@@ -148,105 +148,78 @@ context is gone - has nobody to ask and is logged without a client."
                 (client request))
            (request-client request))))
 
-(define (request-context request client)
-  "Returns the context pairs the request of an artanis event contributes.
+(define (event-context blame-who? status mime request client meta)
+  "Returns the context pairs of an artanis event.
 
-@var{client} is the peer address the adapter resolved, or @code{#f} when it has
-none. The fields the framework's default logger printed as an access block -
-the peer, the method, the path, the query - become separate keys, which is what
-lets a JSON line be grouped by path or counted by status without parsing a
-message. A field the request does not carry is left out instead of rendered as
-a placeholder."
-  (if (not request)
-      '()
-      (let* ((uri (request-uri request))
-             (method (request-method request))
-             (path (and uri
-                        (uri-path uri)))
-             (query (and uri
-                         (uri-query uri))))
-        `(,@(if client
-                `((client unquote client))
-                '()) ,@(if method
-                           `((method unquote method))
-                           '())
-          ,@(if path
-                `((path unquote path))
-                '())
-          ,@(if (and query
-                     (not (string-null? query)))
-                `((query unquote query))
-                '())))))
+An event describes at most three things: the request it belongs to - the peer,
+the method, the path and the query - the response - status and MIME type - and,
+for a label this module does not know, the label itself. A field the event does
+not carry is left out rather than rendered as a placeholder, which is what lets
+a JSON line be grouped by path or counted by status without parsing a message.
 
-(define (status-context status mime)
-  "Returns the context pairs a status and a @var{mime} type contribute.
-
-Both are optional: a websocket failure has no status and no MIME, and a
-handshake carries a status but no MIME."
-  `(,@(if (number? status)
-          `((status unquote status))
-          '()) ,@(if mime
-                     `((mime unquote mime))
-                     '())))
-
-(define (event-label-context blame-who?)
-  "Returns the context pair that names an event this module does not know.
-
-Artanis master is free to add a label, and recording it keeps such a line
-useful without turning a running server into a crash."
-  (if (assq blame-who? event-policies)
-      '()
-      `((event unquote blame-who?))))
-
-(define (with-meta context meta)
-  "Returns @var{context} extended with the pairs of @var{meta} it does not name.
-
-Artanis passes a plugin's metadata as an alist - a websocket event carries the
-client address and the path - and only the keys the event did not already
-describe are added, so a JSON line has one @code{path} and not two."
-  (if (not meta) context
-      (append context
-              (remove (lambda (pair)
-                        (assoc (car pair) context)) meta))))
-
-(define (access-message method path status mime)
-  "Returns @code{METHOD PATH -> STATUS MIME}, leaving out what is missing."
-  (string-append (display->string (or method "?"))
-                 " "
-                 (display->string (or path "?"))
-                 " -> "
-                 (display->string (or status "-"))
-                 (if mime
-                     (string-append " "
-                                    (display->string mime)) "")))
+@var{client} is the peer address the adapter resolved, or @code{#f} when the
+event has none. @var{meta} is what artanis attached to the event, if anything: a
+websocket event carries the client and the path there. Those pairs join at the
+end, only for keys the event itself did not describe, so a JSON line has one
+@code{path} and not two."
+  (let* ((uri (and request
+                   (request-uri request)))
+         (query (and uri
+                     (uri-query uri)))
+         (fields `((client . ,client)
+                   (method . ,(and request
+                                   (request-method request)))
+                   (path . ,(and uri
+                                 (uri-path uri)))
+                   (query . ,(and query
+                                  (not (string-null? query))
+                                  query))
+                   (status . ,(and (number? status)
+                                   status))
+                   (mime . ,mime)
+                   (event . ,(and (not (assq blame-who? event-policies))
+                                  blame-who?))))
+         ;; Only what this event carries: a #f value means it has none.
+         (own (filter cdr fields)))
+    (if meta
+        (append own
+                (remove (lambda (pair)
+                          (assoc (car pair) own)) meta))
+        own)))
 
 (define (event-message blame-who? status mime request msg)
   "Returns the message of an artanis event, on one line.
 
 The framework's own message wins when it has one, which is every event except
-the HTTP access line. That line is rebuilt as @code{METHOD PATH -> STATUS MIME}
-- the shape an access log is read in - from the same request the context comes
-from."
+the HTTP access line. That line is rebuilt as @code{METHOD PATH -> STATUS MIME},
+the shape an access log is read in, from the same request the context comes
+from. Any other event without a message reads as its label, then the status it
+carries, or the word @code{event} when it carries none."
+  (define (status-tail status mime)
+    (string-append (display->string (or status "-"))
+                   (if mime
+                       (string-append " " (display->string mime))
+                       "")))
   (cond
-    ((not msg)
-     (if (eq? blame-who?
-              'client)
-         (let ((uri (and request
-                         (request-uri request))))
-           (access-message (and request
-                                (request-method request))
-                           (and uri
-                                (uri-path uri)) status mime))
-         (if (number? status)
-             (string-append (display->string blame-who?) " -> "
-                            (display->string status)
-                            (if mime
-                                (string-append " "
-                                               (display->string mime)) ""))
-             (string-append (display->string blame-who?) " event"))))
-    ((string? msg)
-     (single-line msg))
-    (else (display->string msg))))
+    (msg
+     (if (string? msg)
+         (single-line msg)
+         (display->string msg)))
+    ((eq? blame-who? 'client)
+     (let ((uri (and request
+                     (request-uri request))))
+       (string-append (display->string (or (and request
+                                                 (request-method request)) "?"))
+                      " "
+                      (display->string (or (and uri
+                                                (uri-path uri)) "?"))
+                      " -> "
+                      (status-tail status mime))))
+    ((number? status)
+     (string-append (display->string blame-who?) " -> "
+                    (status-tail status mime)))
+    (else
+     (string-append (display->string blame-who?) " event"))))
 
 (define* (make-artanis-logger #:key logger client)
   "Returns the procedure @code{(artanis logger)} expects in @code{current-logger}.
@@ -311,10 +284,7 @@ serves requests from several threads and one log line is two writes to the port.
                          (meta #f))
       (let* ((level (event-level blame-who? status))
              (peer (resolve-client client request))
-             (context (with-meta (append (request-context request peer)
-                                         (status-context status mime)
-                                         (event-label-context blame-who?))
-                                 meta))
+             (context (event-context blame-who? status mime request peer meta))
              (message (event-message blame-who? status mime request msg))
              (resolved (or logger
                            (current-logger) fallback))
