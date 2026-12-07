@@ -50,6 +50,7 @@
 ;;; Code:
 
 (define-module (scriba trace)
+  #:use-module (ice-9 threads)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:use-module ((srfi srfi-27)
@@ -72,15 +73,35 @@
   (memq key trace-keys))
 
 ;; A private source, so drawing an id never perturbs a program's own random
-;; sequence. It is seeded once from the clock and the process id, which is
-;; enough to keep separate runs from repeating one sequence: these ids join
-;; lines, they do not guard anything.
+;; sequence. These ids join lines, they do not guard anything.
+(define %random-source
+  (make-random-source))
+
+;; The source is stateful and not thread-safe: two threads drawing at once can
+;; be handed the same number, which would put two requests in one trace. Every
+;; draw takes the lock, and a draw from a process the source was not seeded for
+;; re-seeds first, so a forked worker does not repeat its parent's sequence.
+(define %random-lock
+  (make-mutex))
+
+(define %random-pid
+  #f)
+
+(define (seed-random-source)
+  (let ((now (gettimeofday))
+        (pid (getpid)))
+    (random-source-pseudo-randomize! %random-source (car now)
+                                     (+ (cdr now) (* pid 7919)))
+    (set! %random-pid pid)))
+
 (define %random-integer
-  (let* ((source (make-random-source))
-         (now (gettimeofday)))
-    (random-source-pseudo-randomize! source (car now)
-                                     (+ (cdr now) (* (getpid) 7919)))
-    (random-source-make-integers source)))
+  (random-source-make-integers %random-source))
+
+(define (draw-integer bound)
+  (with-mutex %random-lock
+              (unless (eqv? %random-pid (getpid))
+                (seed-random-source))
+              (%random-integer bound)))
 
 (define (hex-digit? char)
   (or (char<=? #\0 char #\9)
@@ -95,17 +116,18 @@
   (string-every (lambda (char) (char=? char #\0)) text))
 
 (define (random-hex-string length)
-  (let loop ((number (%random-integer (expt 16 length))))
+  (let loop ((number (draw-integer (expt 16 length))))
     (if (zero? number)
-        (loop (%random-integer (expt 16 length)))
+        (loop (draw-integer (expt 16 length)))
         (string-pad (number->string number 16) length #\0))))
 
 (define (new-trace-id)
   "Returns a fresh W3C trace id: 32 lowercase hexadecimal digits.
 
 The id is drawn from a private random source seeded from the clock and the
-process id, so separate runs do not draw the same sequence. It identifies a
-trace, not a caller: it is safe to log and must not be treated as a secret."
+process id, serialized so handler threads cannot be handed the same number, and
+re-seeded in a forked worker. It identifies a trace, not a caller: it is safe to
+log and must not be treated as a secret."
   (random-hex-string 32))
 
 (define (new-span-id)
@@ -148,7 +170,10 @@ The second id is the caller's span, so the alist names it @code{parent-id};
 @var{trace} is an alist with a 32-hex @code{trace-id}, a 16-hex @code{span-id}
 and an optional 2-hex @code{flags}, which defaults to @code{01} (sampled). The
 ids are validated and an invalid one is a programming error, not a malformed
-header, so it raises instead of returning @code{#f}."
+header, so it raises instead of returning @code{#f}. A parsed header names the
+caller's span as @code{parent-id} rather than @code{span-id}: adopt it with
+@code{with-traceparent}, which opens a span of this process, instead of
+formatting it back."
   (let ((trace-id (assq-ref trace 'trace-id))
         (span-id (assq-ref trace 'span-id))
         (flags (or (assq-ref trace 'flags) "01")))
@@ -182,8 +207,8 @@ header, so it raises instead of returning @code{#f}."
   "Calls @var{thunk} with @var{trace} current and in every line's context.
 
 @var{trace} is the alist @code{current-trace} holds: @code{trace-id} and
-@code{span-id} are logged, and @code{parent-id} and @code{flags} travel with it
-for the next service. The trace fields replace the ones an enclosing binding
+@code{span-id} are logged, @code{parent-id} too when there is one, and
+@code{flags} travels in the header for the next service. The trace fields replace the ones an enclosing binding
 added, so a nested span has one id pair on the line rather than two."
   (parameterize ((current-trace trace)
                  (current-log-context

@@ -27,6 +27,7 @@
 
 (define-module (veritas unit trace-spec)
   #:use-module (veritas veritas)
+  #:use-module (ice-9 threads)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:use-module (scriba scriba)
@@ -133,6 +134,23 @@ outer span, and the line carries one trace id rather than one per binding."
             (string=? (assq-ref parsed 'flags) "01")))))
 
 ;;; Tests
+
+(define (unique-concurrent-span-ids thread-count draws)
+  "Returns how many distinct ids THREAD-COUNT threads drawing DRAWS times make."
+  (let* ((seen '())
+         (lock (make-mutex))
+         (threads (map (lambda (n)
+                        (call-with-new-thread
+                         (lambda ()
+                           (let loop ((i 0) (mine '()))
+                             (if (= i draws)
+                                 (with-mutex lock
+                                             (set! seen (append mine seen)))
+                                 (loop (+ i 1)
+                                       (cons (new-span-id) mine)))))))
+                      (iota thread-count))))
+    (for-each join-thread threads)
+    (length (delete-duplicates seen))))
 
 (define trace-suite
   (suite "Correlation and Trace Context"
@@ -308,6 +326,12 @@ outer span, and the line carries one trace id rather than one per binding."
                              #:got (facts-of-propagated-trace)
                              #:name
                              "A downstream call sends the trace id and the span it is in, so the trace continues"))
+
+         (test "Threads drawing at once get different ids"
+               (assert-equal #:expect 4000
+                             #:got (unique-concurrent-span-ids 8 500)
+                             #:name
+                             "A source shared by handler threads cannot hand two requests the same span id"))
 
          (test "There is no traceparent without a trace"
                (assert-equal #:expect #f
