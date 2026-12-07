@@ -148,8 +148,11 @@ report; this one has both, which is what a request served by artanis carries."
         (close-port peer)
         (close-port listener)))))
 
+;; The adapter resolves current-logger and its fallback reads SCRIBA_*: each is
+;; one value for the whole process, so the cases run one at a time.
 (define artanis-suite
   (suite "Artanis Logger Adapter"
+         #:concurrent? #f
          (test "An access line carries the request and logs at info"
                (assert-equal #:expect
                              (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
@@ -736,4 +739,5 @@ report; this one has both, which is what a request served by artanis carries."
                              "The status is a JSON number, ready to be grouped by an indexer"))))
 
 (define (spec)
-  (veritas-run artanis-suite))
+  ;; Outside the fiber scheduler too, so setenv does not run beside its threads.
+  (veritas-run #:concurrent? #f artanis-suite))
