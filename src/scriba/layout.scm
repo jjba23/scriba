@@ -32,25 +32,23 @@
 
 ;;; Code:
 
+;; `display->string' is defined in `(scriba text)' so a module that only needs
+;; the spelling can import it without a layout. It is re-exported here because
+;; the layout's public API has always named it, and programs import it from
+;; there.
 (define-module (scriba layout)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:use-module (scriba scriba)
   #:use-module (scriba exception)
+  #:use-module ((scriba text)
+                #:select (display->string))
   #:export (format-timestamp format-plain-time
                              format-context
                              format-tags
                              format-name
-                             display->string
-                             make-text-printer))
-
-(define (display->string value)
-  "Returns VALUE rendered the way `display' would render it.
-
-Strings are returned untouched, so the common case allocates nothing."
-  (if (string? value) value
-      (call-with-output-string (lambda (port)
-                                 (display value port)))))
+                             make-text-printer)
+  #:re-export (display->string))
 
 ;; Maps a strftime format string to `(second . formatted-string)'.
 (define timestamp-cache

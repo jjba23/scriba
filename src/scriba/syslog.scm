@@ -29,7 +29,9 @@
 (define-module (scriba syslog)
   #:use-module (srfi srfi-1)
   #:use-module ((scriba layout)
-                #:select (format-plain-time display->string))
+                #:select (format-plain-time))
+  #:use-module ((scriba text)
+                #:select (display->string))
   #:use-module (scriba exception)
   #:use-module (scriba scriba)
   #:export (scriba-syslog-logger %make-scriba-syslog-logger

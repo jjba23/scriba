@@ -328,6 +328,23 @@ renders it. When a value must not travel that far,
 [[#redacting-sensitive-context][Redacting Sensitive Context]] keeps it out of
 the line without giving up the key.
 
+** Correlation and Trace Context
+:PROPERTIES:
+:CUSTOM_ID: correlation-and-trace-context
+:END:
+
+A request's lines are joinable when they share an id. ~(scriba trace)~ reads and
+writes the W3C ~traceparent~ header, opens root and child spans, and adds
+~trace-id~, ~span-id~ and ~parent-id~ to the context of every line written
+inside ~with-span~, ~with-traceparent~ or ~with-trace~; ~current-traceparent~
+renders the header a downstream service continues. It is alists and
+~parameterize~, with no framework import.
+
+The Artanis adapter adopts a request's header with ~#:trace #t~, and ~#:context~
+adds any other request field, including to the access line the framework writes
+after the handler returns. [[file:tracing.org][Correlation and Tracing]] is the guide, with the
+API, the limits and a runnable example.
+
 ** Redacting Sensitive Context
 :PROPERTIES:
 :CUSTOM_ID: redacting-sensitive-context
@@ -727,4 +744,22 @@ error	2026-10-18T17:49:47+0200	failed after 3 attempts
 Useful building blocks from ~(scriba layout)~: ~format-plain-time~,
 ~format-context~, ~format-tags~, ~format-name~, ~make-text-printer~. From
 ~(scriba scriba)~: ~make-filtered-logger~, ~format-log-message~,
-~write-log-line~, ~memoize-logger~.
+~write-log-line~, ~memoize-logger~. ~single-line~, from ~(scriba text)~, flattens
+a multi-line message for a destination that frames one record per line.
+
+** Frameworks
+:PROPERTIES:
+:CUSTOM_ID: frameworks
+:END:
+
+A framework that keeps its own logging seam can hand its events to Scriba, so
+the framework's lines and the application's lines share one level, one layout
+and one destination instead of two.
+
+Artanis does: ~(scriba artanis)~ returns a logger for the ~current-logger~
+parameter of ~(artanis logger)~, and one call installs it. The
+[[file:artanis.org][Artanis Integration]] guide covers what each event becomes, the request context
+an access line carries, and the practices worth knowing — levels per
+environment, filters, a reverse proxy, hot reconfiguration and redaction. The
+access line is the event worth correlating, and [[file:artanis.org::#correlating-a-request][Correlating a request]] shows
+how the adapter's ~#:trace~ and ~#:context~ options put a request's id there.

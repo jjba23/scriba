@@ -1,0 +1,246 @@
+#+title: scriba — Correlation and Tracing
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2
+
+* Correlation and Tracing
+:PROPERTIES:
+:CUSTOM_ID: tracing
+:END:
+
+A log line says what happened. An id says which request it happened for, and
+that is what turns a stream of lines into the story of one request: the access
+line, the handler's lines, the exception, and the lines of every service the
+request reached. This page covers the two ids Scriba knows how to carry — a
+request id of your own, and the W3C ~traceparent~ trace — and the limits of
+both.
+
+Nothing here imports a web framework: a header is a string, a trace is an alist
+and binding it is ~parameterize~. The boundary section shows where a framework
+adapter fits, and [[file:artanis.org][the Artanis guide]] owns the framework side.
+
+** The W3C trace context
+:PROPERTIES:
+:CUSTOM_ID: the-w3c-trace-context
+:END:
+
+[[https://www.w3.org/TR/trace-context/][W3C Trace Context]] is the header services use to continue one trace across a
+call. A version 00 ~traceparent~ is:
+
+#+begin_example
+00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+^  ^                                ^                ^
+|  |                                |                flags: 01 means sampled
+|  |                                the caller's span (16 hex)
+|  the trace (32 hex), the same in every service
+the version
+#+end_example
+
+The ids are lowercase hexadecimal, and neither may be all zeroes. The second id
+belongs to the caller; a service that receives the header opens a span of its
+own below it, and that is what makes a trace a tree rather than a list.
+
+Scriba does not sample: an adopted trace keeps the caller's flag, and a root
+span started with ~with-span~ is marked sampled, but no destination drops a line
+because of the flag. An operation that wants to sample reads it from the parsed
+header.
+
+** The module
+:PROPERTIES:
+:CUSTOM_ID: the-module
+:END:
+
+| name                    | does                                                              |
+|-------------------------+-------------------------------------------------------------------|
+| ~parse-traceparent~     | a header value to ~((trace-id . …) (parent-id . …) (flags . …))~, or ~#f~
+| ~format-traceparent~    | a trace alist to a header value
+| ~new-trace-id~          | a fresh 32-hex trace id
+| ~new-span-id~           | a fresh 16-hex span id
+| ~traceparent->context~  | the pairs an access line can carry for an incoming header
+| ~with-traceparent~      | continue the header's trace, opening a span below it
+| ~with-span~             | open a child span, or a root when there is no trace
+| ~with-trace~            | bind an explicit trace alist
+| ~current-trace~         | the current trace alist, or ~#f~
+| ~current-traceparent~   | the header to send to the next service, or ~#f~
+
+The three ~with-~ forms also have ~call-with-~ twins that take a thunk, for a
+callback rather than a body. A parsed header is not an argument to ~with-trace~:
+it names the caller's span as ~parent-id~ and has no ~span-id~, which is why
+~with-traceparent~ opens one for this process.
+
+~parse-traceparent~ is the parser for untrusted input: anything unusable — another
+version, the wrong length, uppercase, a zero id, not a string — answers ~#f~
+rather than raising, because a malformed header must not fail a request.
+~format-traceparent~ is the other direction: it validates what it is asked to
+emit and raises on an id this module would never produce, since that is a bug in
+the caller, not a header to tolerate.
+
+Every line written inside a span carries the ids as context:
+
+- ~trace-id~ the trace the request belongs to;
+- ~span-id~ the span the line was written in;
+- ~parent-id~ the span above it, when there is one.
+
+A nested span replaces those three pairs rather than appending a second set, so
+one line never names two spans. A context of your own that was bound outside
+survives, because only the trace keys are replaced.
+
+** A runnable example
+:PROPERTIES:
+:CUSTOM_ID: a-runnable-example
+:END:
+
+The essentials, from [[file:../examples/trace-context.scm][examples/trace-context.scm]]:
+
+#+begin_src scheme
+(use-modules (scriba scriba)
+             (scriba console)
+             (scriba trace))
+
+(define log
+  (scriba-console-logger #:name 'orders
+                         #:layout '(level name message context)))
+
+(define incoming
+  "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+
+(parse-traceparent incoming)
+(traceparent->context incoming)
+
+(with-traceparent incoming
+  (log-info log "handling the order")
+  (with-span
+    (log-info log "charging the card"))
+  (current-traceparent))
+#+end_src
+
+Run it from the repository root with ~guile -L ./src
+examples/trace-context.scm~. The ids this process opens are new on every run;
+the trace id and the caller's span come from the header.
+
+#+begin_example
+Parsed, it names the trace and the caller's span:
+  ((trace-id . "4bf92f3577b34da6a3ce929d0e0e4736") (parent-id . "00f067aa0ba902b7") (flags . "01"))
+
+An access line at the boundary can carry this much:
+  ((trace-id . "4bf92f3577b34da6a3ce929d0e0e4736") (parent-id . "00f067aa0ba902b7"))
+
+A handler continues the trace and opens its own span:
+[INFO] [orders] handling the order [trace-id=4bf92f3577b34da6a3ce929d0e0e4736] [span-id=f438f9e5189dec98] [parent-id=00f067aa0ba902b7]
+[INFO] [orders] charging the card [trace-id=4bf92f3577b34da6a3ce929d0e0e4736] [span-id=a3de322267df6190] [parent-id=f438f9e5189dec98]
+  the next service receives: 00-4bf92f3577b34da6a3ce929d0e0e4736-f438f9e5189dec98-01
+
+Outside a trace, the next hop has no header:
+  #f
+#+end_example
+
+Two things are worth reading in that output. The second line's ~parent-id~ is
+the first line's ~span-id~, so the two are the same trace at two depths. And the
+header for the next service names the *handler's* span, not the child's: ~with-span~
+unwound before ~current-traceparent~ was called, and the span you send is the one
+you are in.
+
+** A request's boundary
+:PROPERTIES:
+:CUSTOM_ID: a-requests-boundary
+:END:
+
+A server's access line is logged once per request, at its boundary. It can
+report what the request carries and nothing the handler invented later, which is
+exactly what ~traceparent->context~ returns: the trace id and the caller's span.
+
+An Artanis application has two adapter options for it, and both take the header
+from the request rather than from a handler:
+
+- adopt the standard header with the framework's adapter, if it has a switch for
+  it — Artanis has ~#:trace #t~, see [[file:artanis.org::#correlating-a-request][Correlating a request]];
+- read your own header and add its fields with the adapter's ~#:context~
+  procedure, which receives the request and returns an alist.
+
+A server without an adapter binds the same pairs around its access log call, from
+its framework's request accessors or the header value itself:
+
+#+begin_src scheme
+(with-log-context (traceparent->context
+                   (assq-ref (request-headers request) 'traceparent))
+  (log-info access-log "~a ~a -> ~a" method path status))
+#+end_src
+
+A handler line written inside ~with-traceparent~ with the same header then
+shares ~trace-id~ with that line, exactly as with the Artanis options.
+
+If an id is generated *inside* the handler instead, a framework that writes its
+access line after the handler returns cannot see it — Artanis does, and its line
+is written after the handler's dynamic extent has ended. Handler lines can still
+carry the id with ~with-log-context~, but they join the access line only by path
+and time. For a real join, have the proxy or the
+caller send the id — ~traceparent~ or an ~x-request-id~ of your own — and read it
+at both places.
+
+** Propagating the trace
+:PROPERTIES:
+:CUSTOM_ID: propagating-the-trace
+:END:
+
+~current-traceparent~ renders the header for a downstream call, so the next
+service continues the same trace:
+
+#+begin_src scheme
+(with-traceparent (get-header rc 'traceparent)
+  (http-post "https://billing.internal/charge"
+             #:headers `((traceparent . ,(current-traceparent)))))
+#+end_src
+
+Without a current trace it returns ~#f~, so a call site skips the header rather
+than sending empty ids. A message queue or a job runner can carry the same value
+in its metadata and adopt it at the other end with ~with-traceparent~.
+
+** Without W3C: a request id
+:PROPERTIES:
+:CUSTOM_ID: without-w3c-a-request-id
+:END:
+
+Not every deployment speaks ~traceparent~, and a correlation id need not be a
+trace. An ~x-request-id~ header is enough to join the lines of one request:
+
+#+begin_src scheme
+(use-modules (artanis logger)
+             (scriba artanis)
+             ((web request) #:select (request-headers)))
+
+(current-logger
+ (make-artanis-logger
+  #:context (lambda (request)
+              (let ((id (assq-ref (request-headers request) 'x-request-id)))
+                (and id `((request-id . ,id)))))))
+#+end_src
+
+A handler that logs inside ~(with-log-context `((request-id . ,id)))~ with the
+same header then shares the ~request-id~ with the access line. There are no span
+semantics here: one id for the request, not a tree. Use ~(scriba trace)~ when the
+tree matters, an application id when only the join does.
+
+** Limits worth knowing
+:PROPERTIES:
+:CUSTOM_ID: limits-worth-knowing
+:END:
+
+- *A header is client input.* ~#:trace~ and ~#:context~ believe what they read,
+  so a client can choose the id it is logged under. Enable ~traceparent~ only
+  behind a proxy that overwrites it, or accept that the ids are forgeable.
+  Malformed values are ignored, never fatal.
+- *The ids are not secrets.* They are written to every line by design. They are
+  unique enough to join a request, not random enough to authorize one.
+- *Only ~traceparent~ is carried.* The companion ~tracestate~ header, where
+  vendors keep their own fields, is neither parsed nor propagated, so a trace
+  that crosses a service relying on it loses that state. The ids still join.
+- *Scriba does not sample.* A caller's flag is preserved on an adopted trace and
+  a root span starts sampled, but no logger decides to drop a trace.
+- *The boundary line has no span of its own.* In a framework that logs after the
+  handler returns, the access line names the caller's span as ~parent-id~; the
+  handler's ~span-id~ exists only on the lines written inside it. That is a
+  property of the framework's log site, not of the ids.
+- *Redaction still applies.* The trace fields are ordinary context keys; a
+  context filter or ~default-redacted-keys~ treats them like any other field,
+  though masking an id removes the join it was there for.

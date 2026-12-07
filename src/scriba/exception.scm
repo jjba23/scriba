@@ -45,6 +45,7 @@
   #:use-module (srfi srfi-9)
   #:use-module (system vm program)
   #:use-module (scriba scriba)
+  #:use-module (scriba text)
   #:export (make-exception-report exception-report?
                                   exception-report-type
                                   exception-report-message
@@ -174,13 +175,6 @@ message, and only the trace is missing."
   (string-join (map (lambda (frame)
                       (string-append indent frame))
                     (exception-report-trace report)) "\n"))
-
-(define (single-line text)
-  "Returns TEXT with every line break replaced by a space.
-
-A syntax error message spans several lines, and a backend that frames one
-message per line cannot carry that break."
-  (string-join (string-split text #\newline) " "))
 
 (define (format-exception-line report)
   "Returns REPORT on one line, for backends that frame one message per line."
