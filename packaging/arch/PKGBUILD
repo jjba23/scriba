@@ -37,7 +37,7 @@ makedepends=(
 )
 
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('809c69d9a9657243f9d50eae7a856cace5e6bef5dbb47959dc48616445e98636')
+sha256sums=('c623ff496d32f71185dc1f3b27dcf9d7d2e71db6cf26b50551c80ae3726463df')
 
 # Guile looks for byte-compiled modules under the site-ccache directory,
 # which differs between distributions, so ask Guile's pkg-config file
