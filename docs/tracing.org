@@ -65,7 +65,9 @@ header.
 | ~current-traceparent~   | the header to send to the next service, or ~#f~
 
 The three ~with-~ forms also have ~call-with-~ twins that take a thunk, for a
-callback rather than a body.
+callback rather than a body. A parsed header is not an argument to ~with-trace~:
+it names the caller's span as ~parent-id~ and has no ~span-id~, which is why
+~with-traceparent~ opens one for this process.
 
 ~parse-traceparent~ is the parser for untrusted input: anything unusable — another
 version, the wrong length, uppercase, a zero id, not a string — answers ~#f~
@@ -155,6 +157,18 @@ both take the header from the request rather than from a handler:
   it — Artanis has ~#:trace #t~, see [[file:artanis.org::#correlating-a-request][Correlating a request]];
 - read your own header and add its fields with the adapter's ~#:context~
   procedure, which receives the request and returns an alist.
+
+A server without an adapter binds the same pairs around its access log call, from
+its framework's request accessors or the header value itself:
+
+#+begin_src scheme
+(with-log-context (traceparent->context
+                   (assq-ref (request-headers request) 'traceparent))
+  (log-info access-log "~a ~a -> ~a" method path status))
+#+end_src
+
+A handler line written inside ~with-traceparent~ with the same header then
+shares ~trace-id~ with that line, exactly as with the Artanis options.
 
 If an id is generated *inside* the handler instead, a framework that writes its
 access line after the handler returns cannot see it — Artanis does, and its line

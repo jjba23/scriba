@@ -32,8 +32,9 @@
 ;;           examples/artanis-logging.scm
 ;;
 ;; `$(guix build artanis)' is a master build on a Guix that packages master. On
-;; one that still ships the 1.3.0 release, point -L at a checkout or a build of
-;; master instead: that release has no (artanis logger) module to install into.
+;; one that still ships the 1.3.0 release, build master and point -L at that
+;; tree instead: its build step generates artanis/version.scm, and the release
+;; has no (artanis logger) module to install into.
 
 ;;; Code:
 

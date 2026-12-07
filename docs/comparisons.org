@@ -48,7 +48,7 @@ the context attached by the language itself.
 | Severity levels                      | 7, and levels are optional       | 5 (+custom)                 | 4 + custom      | 5                 | 6 + custom       | 5                     |
 | Muted statement cost                 | a no-op binding (~55 ns here)    | level check per call        | handler check   | callsite interest | level check      | level check           |
 | Where the level filter happens       | once, at logger construction     | every call                  | every call      | once per callsite | every call       | every call            |
-| Structured context                   | ~with-log-context~ (dynamic)     | adapter, ~contextvars~      | ~With~          | spans             | ~child~          | MDC                   |
+| Structured context                   | ~with-log-context~ + spans       | adapter, ~contextvars~      | ~With~          | spans             | ~child~          | MDC                   |
 | Tag / property filtering             | ~with-log-tags~ + ~#:tag-filter~ | ~extra~ dict, filters       | attributes      | fields            | child bindings   | markers               |
 | Filter by context value              | ~#:context-filter~               | filter callables            | handler code    | ~EnvFilter~       | handler code     | turbo filters         |
 | Redacting a secret in the context    | ~default-redacted-keys~, engine  | a ~Filter~ you write        | handler code    | a field visitor   | ~redact~ option  | ~%replace~            |
@@ -117,7 +117,12 @@ not "attached to the logger for a while" but "a region of execution".
 Scriba's ~with-log-context~ is the small, synchronous cousin: Guile's
 ~parameterize~ gives a dynamically scoped value that is installed for the
 dynamic extent of a body, which is the same lifetime a span has, without an
-async runtime to reason about.
+async runtime to reason about. ~(scriba trace)~ adds the span vocabulary the
+tracing facade has: ~with-span~ and ~with-traceparent~ open a region whose lines
+carry the same trace id, and the W3C ~traceparent~ header continues the trace in
+another service. What Rust gets from a compile-time callsite registry and an
+async-aware subscriber, Scriba gets from dynamic scope, an alist and whatever
+the logger's layout makes of it.
 
 *** JavaScript: the child logger
 :PROPERTIES:
