@@ -150,8 +150,8 @@ A server's access line is logged once per request, at its boundary. It can
 report what the request carries and nothing the handler invented later, which is
 exactly what ~traceparent->context~ returns: the trace id and the caller's span.
 
-An application that wants the boundary line to carry them has two options, and
-both take the header from the request rather than from a handler:
+An Artanis application has two adapter options for it, and both take the header
+from the request rather than from a handler:
 
 - adopt the standard header with the framework's adapter, if it has a switch for
   it — Artanis has ~#:trace #t~, see [[file:artanis.org::#correlating-a-request][Correlating a request]];
