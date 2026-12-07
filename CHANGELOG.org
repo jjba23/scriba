@@ -7,6 +7,12 @@ Notable changes to Scriba, newest first. Titles are git tags
 ([[https://github.com/jjba23/scriba/tags][github.com/jjba23/scriba/tags]]); releases before 0.4.0 predate this file,
 so their commit log and tag message are the record.
 
+* 1.2.2 (2026-12-07)
+
+** Changed
+
+- Pin Guix master and the channel that carries jointhefreeworld 2.0.14, relock the flake inputs, pin the Arch source checksum for v1.2.1, and say in the docs when that checksum is pinned.
+
 * 1.2.1 (2026-12-07)
 
 ** Changed

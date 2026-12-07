@@ -1,3 +1,9 @@
+scriba (1.2.2-1) unstable; urgency=medium
+
+  * Pin Guix master and the channel that carries jointhefreeworld 2.0.14, relock the flake inputs, pin the Arch source checksum for v1.2.1, and say in the docs when that checksum is pinned.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 07 Dec 2026 17:33:44 +0100
+
 scriba (1.2.1-1) unstable; urgency=medium
 
   * Point the project's release links and packaging metadata at GitHub, where the tags and releases live, and pin the Arch source checksum from the published archive.  Serialize the test suites that share the process environment or the current logger — the auto-logger, environment-config and Artanis adapter suites — so the release gate no longer races on SCRIBA_* settings and current-logger swaps.
