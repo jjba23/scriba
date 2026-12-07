@@ -125,5 +125,5 @@ returns everything that reached the logger's string port."
 
 (define (spec)
   ;; The top level as well: a suite-level flag serializes the cases but still
-  ;; runs the suite in the fiber scheduler, next to the other files' threads.
+  ;; runs the suite inside the fiber scheduler, where setenv sees its threads.
   (veritas-run #:concurrent? #f env-suite))
