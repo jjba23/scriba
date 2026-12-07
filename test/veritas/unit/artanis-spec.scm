@@ -41,14 +41,15 @@
                          #:level level
                          #:layout '(level name message context)))
 
-(define (request method path)
-  "Returns the request artanis would hand a logger for PATH.
+(define* (request method path #:key (headers '()))
+  "Returns the request artanis would hand a logger for PATH, with HEADERS.
 
 A method that carries a body needs a port to read it from, even when the body
 is empty, so every request is built with one; it is not a socket, which is why
 these lines name no peer."
   (build-request (string->uri (string-append "http://localhost" path))
                  #:method method
+                 #:headers headers
                  #:port (open-input-string "")))
 
 (define (line-written-by level call)
@@ -58,6 +59,14 @@ CALL receives the artanis logger the adapter builds, the way artanis receives
 the one in `current-logger'."
   (let ((port (open-output-string)))
     (call (make-artanis-logger #:logger (console-into port level)))
+    (get-output-string port)))
+
+(define (line-written-with options level call)
+  "Returns the line CALL writes with a console logger built with OPTIONS."
+  (let ((port (open-output-string)))
+    (call (apply make-artanis-logger
+                 #:logger (console-into port level)
+                 options))
     (get-output-string port)))
 
 (define (json-written-by level call)
@@ -388,6 +397,116 @@ report; this one has both, which is what a request served by artanis carries."
                                         (get-output-string port))))
                              #:name
                              "A header a proxy did not send leaves the socket's peer in the line, not a missing field"))
+
+         (test "An application context adds fields to an event"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html] [request-id=req-1234]\n")
+                             #:got (line-written-with
+                                    (list #:context
+                                          (lambda (request)
+                                            '((request-id . "req-1234"))))
+                                    'info
+                                    (lambda (log)
+                                      (log 'client 200 'text/html
+                                           #:request (request 'GET "/hello"))))
+                             #:name
+                             "A proxied request id reaches every event that carries a request, after the request's own fields"))
+
+         (test "An application context cannot shadow a request field"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html] [request-id=req-1]\n")
+                             #:got (line-written-with
+                                    (list #:context
+                                          (lambda (request)
+                                            '((path . "/elsewhere")
+                                              (request-id . "req-1"))))
+                                    'info
+                                    (lambda (log)
+                                      (log 'client 200 'text/html
+                                           #:request (request 'GET "/hello"))))
+                             #:name
+                             "The request owns path, so a context cannot rename the route a line was written for"))
+
+         (test "An application context is not consulted without a request"
+               (assert-false
+                (let ((called? #f))
+                  (line-written-with
+                   (list #:context
+                         (lambda (request)
+                           (set! called? #t)
+                           '()))
+                   'info
+                   (lambda (log)
+                     (log 'warn #f #f #:msg "the pool is full")))
+                  called?)
+                #:name
+                "A rate-limiter warning has no request to hand a context procedure, so it is never called"))
+
+         (test "The adapter adopts a request's traceparent"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html]"
+                                            " [trace-id=4bf92f3577b34da6a3ce929d0e0e4736]"
+                                            " [parent-id=00f067aa0ba902b7]\n")
+                             #:got (line-written-with
+                                    (list #:trace #t)
+                                    'info
+                                    (lambda (log)
+                                      (log 'client 200 'text/html
+                                           #:request
+                                           (request 'GET "/hello"
+                                                    #:headers
+                                                    '((traceparent
+                                                       . "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"))))))
+                             #:name
+                             "An access line names the trace and the caller's span when the request carries them"))
+
+         (test "A malformed traceparent adds no trace fields"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html]\n")
+                             #:got (line-written-with
+                                    (list #:trace #t)
+                                    'info
+                                    (lambda (log)
+                                      (log 'client 200 'text/html
+                                           #:request
+                                           (request 'GET "/hello"
+                                                    #:headers
+                                                    '((traceparent . "junk"))))))
+                             #:name
+                             "A header no service can parse is ignored, not rendered as a trace"))
+
+         (test "A trace and an application context join one line"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html]"
+                                            " [trace-id=4bf92f3577b34da6a3ce929d0e0e4736]"
+                                            " [parent-id=00f067aa0ba902b7]"
+                                            " [request-id=req-1]\n")
+                             #:got (line-written-with
+                                    (list #:trace #t
+                                          #:context
+                                          (lambda (request)
+                                            '((request-id . "req-1")
+                                              (trace-id . "not-the-trace"))))
+                                    'info
+                                    (lambda (log)
+                                      (log 'client 200 'text/html
+                                           #:request
+                                           (request 'GET "/hello"
+                                                    #:headers
+                                                    '((traceparent
+                                                       . "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"))))))
+                             #:name
+                             "The trace fields come first and the application's cannot overwrite them"))
 
          (test "Artanis' port argument is ignored"
                (let* ((port (open-output-string))

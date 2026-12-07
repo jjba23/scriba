@@ -60,6 +60,8 @@
                 #:select (display->string))
   #:use-module ((scriba text)
                 #:select (single-line))
+  #:use-module ((scriba trace)
+                #:select (traceparent->context))
   #:use-module (scriba auto)
   #:export (make-artanis-logger))
 
@@ -148,19 +150,36 @@ context is gone - has nobody to ask and is logged without a client."
                 (client request))
            (request-client request))))
 
-(define (event-context blame-who? status mime request client meta)
+(define (append-fields context pairs)
+  "Returns CONTEXT plus the pairs of PAIRS, keeping the first pair of a key.
+
+The first owner of a key wins, so a request's path is not replaced by a plugin's
+idea of it, a trace id cannot be overwritten by an application that also names
+one, and a JSON line never carries the same key twice."
+  (if pairs
+      (fold (lambda (pair kept)
+              (if (assoc (car pair) kept)
+                  kept
+                  (append kept (list pair))))
+            context pairs)
+      context))
+
+(define (event-context blame-who? status mime request client extra meta)
   "Returns the context pairs of an artanis event.
 
-An event describes at most three things: the request it belongs to - the client,
-the method, the path and the query - the response - status and MIME type - and,
-for a label this module does not know, the label itself. A field the event does
-not carry is left out rather than rendered as a placeholder, which is what lets
-a JSON line be grouped by path or counted by status without parsing a message.
+An event describes three things of its own: the request it belongs to - the
+client, the method, the path and the query - the response - status and MIME type
+- and, for a label this module does not know, the label itself. A field the
+event does not carry is left out rather than rendered as a placeholder, which is
+what lets a JSON line be grouped by path or counted by status without parsing a
+message.
 
 @var{client} is the client address the adapter resolved, or @code{#f} when the
-event has none. @var{meta} is what artanis attached to the event, if anything: a
-websocket event carries the client and the path there. Those pairs join at the
-end, only for keys the event itself did not describe, so a JSON line has one
+event has none. @var{extra} is the application's context for the request - see
+the @code{#:context} and @code{#:trace} arguments of
+@code{make-artanis-logger}. @var{meta} is what artanis attached to the event, if
+anything: a websocket event carries the client and the path there. Both join at
+the end, only for keys the event itself did not describe, so a JSON line has one
 @code{path} and not two."
   (let* ((uri (and request
                    (request-uri request)))
@@ -181,11 +200,7 @@ end, only for keys the event itself did not describe, so a JSON line has one
                                   blame-who?))))
          ;; Only what this event carries: a #f value means it has none.
          (own (filter cdr fields)))
-    (if meta
-        (append own
-                (remove (lambda (pair)
-                          (assoc (car pair) own)) meta))
-        own)))
+    (append-fields (append-fields own extra) meta)))
 
 (define (event-message blame-who? status mime request msg)
   "Returns the message of an artanis event, on one line.
@@ -221,7 +236,7 @@ carries, or the word @code{event} when it carries none."
     (else
      (string-append (display->string blame-who?) " event"))))
 
-(define* (make-artanis-logger #:key logger client)
+(define* (make-artanis-logger #:key logger client context trace)
   "Returns the procedure @code{(artanis logger)} expects in @code{current-logger}.
 
 Install it once, before the server starts:
@@ -268,6 +283,22 @@ a request without a socket. Only an event that carries a request consults the
 procedure: a warning from the rate limiter, or a websocket failure after the
 route context is gone, is logged as it would be without one.
 
+@var{context} names a procedure that returns an alist to add to every event that
+carries a request: a request id from your proxy, a tenant, the user a middleware
+authenticated. It is applied to the request the way @var{client}'s procedure is,
+and only when there is one; a key the event already describes is not repeated,
+and @code{#:meta} still comes last. A header is client input, so log an id a
+header carries only when the proxy in front of the server sets it.
+
+@var{trace} adopts the request's W3C @code{traceparent} header. With
+@code{#:trace #t}, a valid header adds @code{trace-id} and @code{parent-id} to
+the event's context, and a malformed one adds nothing rather than failing the
+request. Handler lines join the access line by binding the same header with
+@code{with-traceparent} from @code{(scriba trace)}: the access line names the
+trace and the caller's span, which is as far as the framework's log site can
+see. Like @var{context}, this believes a header, so enable it behind a proxy
+that overwrites @code{traceparent}, not on a server a client reaches directly.
+
 Two arguments of an artanis log call are accepted and put to work rather than
 ignored: @code{#:msg} becomes the message and @code{#:meta} joins the context.
 @code{#:port} is accepted and ignored, because a Scriba logger already owns its
@@ -284,11 +315,21 @@ serves requests from several threads and one log line is two writes to the port.
                          (meta #f))
       (let* ((level (event-level blame-who? status))
              (peer (resolve-client client request))
-             (context (event-context blame-who? status mime request peer meta))
+             (extra (and request
+                         (append (if trace
+                                     (traceparent->context
+                                      (assq-ref (request-headers request)
+                                                'traceparent))
+                                     '())
+                                 (or (and context
+                                          (context request))
+                                     '()))))
+             (fields (event-context blame-who? status mime request peer extra
+                                    meta))
              (message (event-message blame-who? status mime request msg))
              (resolved (or logger
                            (current-logger) fallback))
              (log-call (assq-ref log-calls level)))
         (with-mutex lock
-                    (with-log-context context
+                    (with-log-context fields
                                       (log-call resolved message)))))))
