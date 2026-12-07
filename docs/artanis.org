@@ -88,7 +88,7 @@ from the event instead of asking the application to choose one:
 | artanis event    | when                                         | Scriba level                                     |
 |------------------+----------------------------------------------+--------------------------------------------------|
 | ~client~         | every response, with its status              | 2xx and 3xx ~info~, 4xx ~warning~, 5xx ~error~    |
-| ~server~         | a server event that carries a status         | by that status, as above                         |
+| ~server~         | the framework's own 5xx, without a request   | by that status, as above                         |
 | ~websocket~      | a handshake, or a failure after one          | 101 and anything under 400 ~info~, 4xx ~warning~, 5xx ~error~, a failure without a status ~warning~ |
 | ~warn~           | ~artanis-warn~, the rate limiter             | ~warning~                                        |
 | ~status~         | ~artanis-status~                             | ~info~                                           |
@@ -335,10 +335,13 @@ a ~'debug~ logger replaces it.
 :CUSTOM_ID: log-the-exception-where-the-framework-catches-it
 :END:
 
-Artanis renders its own error page when a handler raises, and the access line
-then reports the 5xx at ~error~ with the request attached. The handler can add
-the report itself, so the line carries the type, Guile's message and the frames
-that led to the failure:
+Artanis renders its own error page when a handler raises, and logs the failure
+on the way. An ~artanis-err~ the handler throws — a 403, a 404, a 429 — becomes
+a ~client~ event with the request attached, so the line names the method and the
+path and takes the status's severity; any other exception becomes a ~server~
+event at ~error~ with the status and no request, because the framework logs it
+where the request is out of reach. The handler can add the report itself, so the
+log carries the type, Guile's message and the frames that led to the failure:
 
 #+begin_src scheme
 (use-modules (artanis artanis)
