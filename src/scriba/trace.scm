@@ -66,12 +66,17 @@
                               call-with-span with-span
                               call-with-traceparent with-traceparent))
 
-;; The context keys this module owns. A nested span replaces them instead of
-;; appending a second copy: one line names one trace and one span.
-(define trace-keys '(trace-id span-id parent-id))
+;; The context keys this module owns, by the name every layout renders. A symbol
+;; and a string spelling name one field, so a string-keyed pair bound outside is
+;; replaced rather than kept next to the symbol-keyed trace fields. A nested span
+;; replaces them instead of appending a second copy: one line names one trace and
+;; one span.
+(define trace-keys '("trace-id" "span-id" "parent-id"))
 
 (define (trace-key? key)
-  (memq key trace-keys))
+  (let ((name (if (symbol? key) (symbol->string key) key)))
+    (and (string? name)
+         (member name trace-keys))))
 
 ;; A private source per thread, so drawing an id never perturbs a program's own
 ;; random sequence and concurrent draws share no state to serialize. These ids

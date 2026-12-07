@@ -119,6 +119,15 @@ outer span, and the line carries one trace id rather than one per binding."
           (not (string=? (assq-ref trace 'span-id) parent-id))
           (field line "trace-id"))))
 
+(define (facts-of-string-keyed-trace)
+  "Returns the trace-id count and value on a line inside a string-keyed binding."
+  (let ((line (logged (lambda (log)
+                        (with-log-context '(("trace-id" . "stale"))
+                          (with-span
+                            (log-info log "inside")))))))
+    (list (occurrences line "[trace-id=")
+          (field line "trace-id"))))
+
 (define (facts-of-propagated-trace)
   "Returns facts about the header `current-traceparent' renders for HEADER."
   (let ((trace #f)
@@ -288,6 +297,16 @@ outer span, and the line carries one trace id rather than one per binding."
                                            (and (field line "trace-id") #t)))
                              #:name
                              "A span replaces the trace fields it owns rather than the whole context"))
+
+         (test "A string-keyed trace is replaced, not kept"
+               (assert-equal #:expect '(1 #t)
+                             #:got (let ((facts (facts-of-string-keyed-trace)))
+                                     (list (car facts)
+                                           (and (not (string=? (cadr facts)
+                                                               "stale"))
+                                                (hex-of? (cadr facts) 32))))
+                             #:name
+                             "A binding that spells trace-id as a string still names one trace on the line"))
 
          (test "A span binding unwinds"
                (assert-equal #:expect (list #f '())
