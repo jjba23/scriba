@@ -294,7 +294,7 @@ of a message.
   logger carries its own threshold and its own filters.
 - *Slower with format arguments than the alternatives* on this machine, for the
   reason given above, and slower at JSON than ~pino~.
-- *Smaller test surface.* Fourteen spec files and 257 assertions are not a
+- *Smaller test surface.* Fourteen spec files and 260 assertions are not a
   decade of production use across millions of processes.
 
 What it does have, and what the rest of this manual is about, is the smallest

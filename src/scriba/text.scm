@@ -31,7 +31,17 @@
 
 (define-module (scriba text)
   #:use-module (srfi srfi-13)
-  #:export (single-line))
+  #:export (single-line display->string))
+
+(define (display->string value)
+  "Returns VALUE rendered the way `display' would render it.
+
+Strings are returned untouched, so the common case allocates nothing. This is
+the spelling every layout gives a context key, so the modules that decide
+whether two keys are the same use it too."
+  (if (string? value) value
+      (call-with-output-string (lambda (port)
+                                 (display value port)))))
 
 (define (single-line text)
   "Returns @var{text} on one line, without surrounding whitespace.

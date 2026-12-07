@@ -56,10 +56,8 @@
   #:use-module (web request)
   #:use-module (web uri)
   #:use-module (scriba scriba)
-  #:use-module ((scriba layout)
-                #:select (display->string))
   #:use-module ((scriba text)
-                #:select (single-line))
+                #:select (display->string single-line))
   #:use-module ((scriba trace)
                 #:select (traceparent->context))
   #:use-module (scriba auto)
@@ -156,18 +154,14 @@ context is gone - has nobody to ask and is logged without a client."
                 (client request))
            (request-client request))))
 
-(define (field-name key)
-  "Returns KEY as the name every layout renders it with.
-
-A symbol and a string with the same spelling become one field, on a console line
-and in a JSON object alike; comparing the rendered name keeps a request field
-from appearing twice because metadata spelled its key differently."
-  (if (symbol? key) (symbol->string key) key))
-
 (define (field-present? key fields)
-  "Is there a pair in FIELDS whose rendered key is KEY's?"
+  "Is there a pair in FIELDS whose rendered key is KEY's?
+
+Keys are compared by the name every layout renders, so a symbol, a string and a
+number that display alike are one field, on a console line and in a JSON object
+alike."
   (any (lambda (pair)
-         (equal? (field-name key) (field-name (car pair))))
+         (string=? (display->string key) (display->string (car pair))))
        fields))
 
 (define (append-fields context pairs)

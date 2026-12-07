@@ -57,6 +57,16 @@ these lines name no peer."
                  #:headers headers
                  #:port (open-input-string "")))
 
+(define (with-environment variable value thunk)
+  "Runs THUNK with VARIABLE set to VALUE, restoring the previous value."
+  (let ((saved (getenv variable)))
+    (dynamic-wind
+        (lambda () (setenv variable value))
+        thunk
+        (lambda () (if saved
+                       (setenv variable saved)
+                       (unsetenv variable))))))
+
 (define (line-written-by level call)
   "Returns the line CALL writes through a console logger at LEVEL.
 
@@ -335,6 +345,30 @@ report; this one has both, which is what a request served by artanis carries."
                              #:name
                              "The metadata's string key cannot become a second JSON path member"))
 
+         (test "A number and its string spelling are one field"
+               (assert-equal #:expect
+                             (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
+                                            " [method=GET] [path=/hello] [status=200]"
+                                            " [mime=text/html] [1=a]\n")
+                             #:got (line-written-by 'info
+                                                    (lambda (log)
+                                                      (log 'client 200 'text/html
+                                                           #:request (request 'GET "/hello")
+                                                           #:meta '((1 . "a") ("1" . "b")))))
+                             #:name
+                             "Both keys display as 1, so the first keeps the field on the line")
+               (assert-equal #:expect 1
+                             #:got (occurrences
+                                    "\"1\":\"a\""
+                                    (raw-json-written-by
+                                     'info
+                                     (lambda (log)
+                                       (log 'client 200 'text/html
+                                            #:request (request 'GET "/hello")
+                                            #:meta '((1 . "a") ("1" . "b"))))))
+                             #:name
+                             "The JSON object has one member for the rendered name"))
+
          (test "The client address comes from the request's socket"
                (assert-equal #:expect
                              (string-append "[INFO] [artanis] GET /hello -> 200 text/html"
@@ -415,6 +449,32 @@ report; this one has both, which is what a request served by artanis carries."
                                      (get-output-string port))
                              #:name
                              "An adapter built without #:logger logs through the seam, and a swap changes what it emits"))
+
+         (test "Building an adapter does not build the fallback"
+               (assert-equal #:expect #t
+                             #:got (with-environment
+                                    "SCRIBA_LOGGER" "file"
+                                    (lambda ()
+                                      (with-environment
+                                       "SCRIBA_FILE_PATH" "/nonexistent-dir/scriba.log"
+                                       (lambda ()
+                                         (let ((port (open-output-string))
+                                               (saved (current-logger)))
+                                           (dynamic-wind
+                                               (lambda () #t)
+                                               (lambda ()
+                                                 (set-current-logger!
+                                                  (console-into port 'info))
+                                                 (let ((log (make-artanis-logger)))
+                                                   (log 'client 200 'text/html
+                                                        #:request (request 'GET "/hello"))))
+                                               (lambda () (set-current-logger! saved)))
+                                           (and (string-contains
+                                                 (get-output-string port)
+                                                 "GET /hello")
+                                                #t))))))
+                             #:name
+                             "A broken auto-logger configuration is only a problem for the event that has no other logger"))
 
          (test "A client procedure names the real client behind a proxy"
                (assert-equal #:expect
