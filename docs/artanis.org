@@ -116,7 +116,7 @@ pairs on the console.
 
 | key      | value                                                        |
 |----------+--------------------------------------------------------------|
-| ~client~ | the peer address, when the request carries a socket          |
+| ~client~ | the address to log: ~#:client~'s answer, or the peer         |
 | ~method~ | ~GET~, ~POST~, …                                             |
 | ~path~   | ~/orders/42~                                                 |
 | ~query~  | ~a=1&b=2~, when the request has one                          |

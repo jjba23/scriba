@@ -23,9 +23,9 @@
 ;; counts lines. `single-line' has one owner: an exception report for syslog and
 ;; an artanis message for a console or a syslog record are the same problem.
 ;; `(scriba layout)' cannot host it - it imports `(scriba exception)' for the
-;; trace rendering, so exception importing layout back would cycle - and exception
-;; hosting it would pull `(system vm program)' into every framing adapter.
-;; `(scriba scriba)' stays about logging, not about text.
+;; trace rendering, so exception importing layout back would cycle - and a text
+;; helper does not belong in the trace module. `(scriba scriba)' stays about
+;; logging, not about text.
 
 ;;; Code:
 

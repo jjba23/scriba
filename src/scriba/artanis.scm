@@ -190,8 +190,8 @@ end, only for keys the event itself did not describe, so a JSON line has one
 (define (event-message blame-who? status mime request msg)
   "Returns the message of an artanis event, on one line.
 
-The framework's own message wins when it has one, which is every event except
-the HTTP access line. That line is rebuilt as @code{METHOD PATH -> STATUS MIME},
+The framework's own message wins when it has one; the access line and an error
+page have none. The access line is rebuilt as @code{METHOD PATH -> STATUS MIME},
 the shape an access log is read in, from the same request the context comes
 from. Any other event without a message reads as its label, then the status it
 carries, or the word @code{event} when it carries none."
