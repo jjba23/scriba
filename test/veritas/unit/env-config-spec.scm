@@ -97,8 +97,12 @@ returns everything that reached the logger's string port."
   (and (memv #\T
              (string->list str)) #t))
 
+;; Every case edits the process environment, one value for the whole process,
+;; so they run in order rather than building a logger from another case's
+;; configuration.
 (define env-suite
   (suite "Environment Driven Auto-Logger Configuration"
+         #:concurrent? #f
          (test "Environment context filters match structured context"
                (assert-equal #:expect "[INFO] kept [type=performance]\n"
                 #:got (capture-auto-output configure-context-filter!

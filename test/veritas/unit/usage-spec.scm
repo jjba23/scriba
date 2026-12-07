@@ -713,8 +713,13 @@ A LAYOUT of #f leaves the layout to the environment."
                              #:name
                              "New loggers pick up the parameterized default"))))
 
+;; The environment is one value for the whole process, and the auto-logger
+;; reads it.  The suites run one after another rather than racing to change it:
+;; two suites that both set SCRIBA_* would otherwise build a logger from the
+;; other's configuration.
 (define (spec)
-  (veritas-run severity-suite
+  (veritas-run #:concurrent? #f
+               severity-suite
                filtering-suite
                layout-suite
                json-suite
