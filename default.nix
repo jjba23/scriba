@@ -1,6 +1,6 @@
 # scriba
 
-# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+# Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
 
 # scriba is released under the MIT License.
 #
@@ -32,7 +32,7 @@
 
 stdenv.mkDerivation {
   pname = "guile-scriba";
-  version = "1.2.2";
+  version = "1.2.3";
 
   src = ./.;
 

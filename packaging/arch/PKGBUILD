@@ -1,6 +1,6 @@
 # scriba
 
-# Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
+# Copyright ?? 2026 Josep Bigorra <jjbigorra@gmail.com>
 
 # scriba is released under the MIT License.
 #
@@ -19,7 +19,7 @@
 
 # Maintainer: Josep Bigorra <jjbigorra@gmail.com>
 pkgname=scriba
-pkgver=1.2.2
+pkgver=1.2.3
 pkgrel=1
 pkgdesc="Structured logging framework for Guile Scheme"
 arch=('any')
