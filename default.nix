@@ -32,7 +32,7 @@
 
 stdenv.mkDerivation {
   pname = "guile-scriba";
-  version = "1.2.3";
+  version = "1.2.4";
 
   src = ./.;
 

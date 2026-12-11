@@ -7,6 +7,12 @@ Notable changes to Scriba, newest first. Titles are git tags
 ([[https://github.com/jjba23/scriba/tags][github.com/jjba23/scriba/tags]]); releases before 0.4.0 predate this file,
 so their commit log and tag message are the record.
 
+* 1.2.4 (2026-12-11)
+
+** Changed
+
+- Restore the accented letters, em dashes and emoji the previous release re-encoded as question marks; maak 1.6.11 reads and writes a file as UTF-8, so the next release keeps them.
+
 * 1.2.3 (2026-12-11)
 
 ** Changed
