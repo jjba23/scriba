@@ -23,7 +23,7 @@ so their commit log and tag message are the record.
 
 ** Changed
 
-- Point the project's release links and packaging metadata at GitHub, where the tags and releases live, and pin the Arch source checksum from the published archive.  Serialize the test suites that share the process environment or the current logger ??? the auto-logger, environment-config and Artanis adapter suites ??? so the release gate no longer races on SCRIBA_* settings and current-logger swaps.
+- Point the project's release links and packaging metadata at GitHub, where the tags and releases live, and pin the Arch source checksum from the published archive.  Serialize the test suites that share the process environment or the current logger — the auto-logger, environment-config and Artanis adapter suites — so the release gate no longer races on SCRIBA_* settings and current-logger swaps.
 
 * 1.2.0 (2026-12-07)
 
@@ -55,13 +55,13 @@ so their commit log and tag message are the record.
 
 - The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
 
-* 1.1.5 ??? 2026-11-30
+* 1.1.5 — 2026-11-30
 
 ** Changed
 
 - Continuous integration: every pull request now runs the suite on Byggsteg.
 
-* 1.1.4 ??? 2026-11-30
+* 1.1.4 — 2026-11-30
 
 A badge release: the copies under =badges/= come from ggg 2.4.0, whose main set
 is crystal glass.  Nothing in the library changes.
@@ -71,7 +71,7 @@ is crystal glass.  Nothing in the library changes.
 - The badges wear ggg 2.4.0: every badge of ggg's main set is now a plate lit
   from behind, rounded into a capsule and rimmed with a bright hairline.
 
-* 1.1.3 ??? 2026-11-29
+* 1.1.3 — 2026-11-29
 
 A pin release: the channel Scriba is built with moves to its v2.0.2 revision,
 which carries guile-dokgen 0.23.2 and the rest of the collection at the same
@@ -82,7 +82,7 @@ commit.  Nothing in the library changes.
 - The pinned channel is jointhefreeworld v2.0.2: =guile-dokgen= 0.23.2 where
   the pin carried 0.11.0.
 
-* 1.1.2 ??? 2026-11-26
+* 1.1.2 — 2026-11-26
 
 Artwork: the flowchart and the README's mark.  Nothing in the library changed,
 and the release exists so the published archive, the channel and the flake carry
@@ -95,8 +95,8 @@ the diagram a reader now sees.
   four short lines, so the flowchart is 1424x299 rather than 2316x209.  Narrower
   and taller is what makes the text legible at a README's column width, and the
   flow still runs left to right.
-- The palette is set from the diagram itself ??? ~themeVariables~ for the colours,
-  a root ~fontFamily~ for the face, ~wrappingWidth~ for the box width ??? so
+- The palette is set from the diagram itself — ~themeVariables~ for the colours,
+  a root ~fontFamily~ for the face, ~wrappingWidth~ for the box width — so
   ~mmdc~ reproduces it with no flags beyond the background.
 - The README shows the logo at 96px and the diagram at the column's full width
   instead of 720px.
@@ -107,7 +107,7 @@ the diagram a reader now sees.
   palette and node classes as the README's, so the API reference and the README
   cannot drift apart unnoticed.
 
-* 1.1.1 ??? 2026-11-26
+* 1.1.1 — 2026-11-26
 
 A documentation release: no runtime behaviour changed, and the only source edit
 is the pipeline flowchart in the engine's commentary, which had lost the
@@ -118,13 +118,13 @@ redaction step the code gained in 1.1.0.
 - The guide gained the cross-references the two 1.1.0 sections lacked: Log
   Levels to Hot Reconfiguration for the level fixed at construction, and Log
   Context to Redacting Sensitive Context for a value that should not travel.
-- Redacting Sensitive Context shows what a JSON line carries ??? the masked value
-  under the same key ??? names ~redacted-value~, says the default masks nothing,
+- Redacting Sensitive Context shows what a JSON line carries — the masked value
+  under the same key — names ~redacted-value~, says the default masks nothing,
   and states the three limits: a message interpolated with a format string is
   not masked, a key nested inside a context value is not reached, and one mask
   serves every key.
-- Hot Reconfiguration says what an unset seam does ??? ~(current-logger)~ is ~#f~
-  and a call through it raises rather than dropping the line ??? what the read
+- Hot Reconfiguration says what an unset seam does — ~(current-logger)~ is ~#f~
+  and a call through it raises rather than dropping the line — what the read
   costs, and what a non-logger passed to ~set-current-logger!~ produces.
 - The configuration page states that a parameter is per-thread and points at the
   seam for a change every thread must see, and the parameters table names the
@@ -139,7 +139,7 @@ redaction step the code gained in 1.1.0.
   redaction step between the filter and the layout. The SVG is rendered from
   ~resources/diagrams/logging-pipeline.mmd~.
 
-* 1.1.0 ??? 2026-11-26
+* 1.1.0 — 2026-11-26
 
 Two features that stop a log line from being the wrong thing: a context value
 that must never be written, and a level that has to change while the program
@@ -159,7 +159,7 @@ template knowing.
   threads that log.  A muted level stays a no-op, since filtering is decided when
   a logger is built.
 
-* 1.0.7 ??? 2026-11-26
+* 1.0.7 — 2026-11-26
 
 A quieter reference that keeps its source folded away: the dokgen behind it
 changed, nothing else did.
@@ -170,7 +170,7 @@ changed, nothing else did.
   reference folds the source behind each definition into a panel a reader
   opens, and reads on a quieter page with translucent surfaces.
 
-* 1.0.4 ??? 2026-11-21
+* 1.0.4 — 2026-11-21
 
 A styling fix: the reference has been 7.x HTML since the dokgen migration, and
 the manifest was still asking for Texinfo 6.8, so none of dokgen's rules
@@ -188,7 +188,7 @@ matched.
   ~24db897c6c9064ebf2018582c6dca2229dda0e62~, which carries ~guile-dokgen~
   0.9.2.
 
-* 1.0.3 ??? 2026-11-21
+* 1.0.3 — 2026-11-21
 
 A link fix: the reference has been one page named ~index.html~ since the dokgen
 migration, and the README's two links still named ~API.html~.
@@ -202,7 +202,7 @@ migration, and the README's two links still named ~API.html~.
   ~dc9f38c259e924bd9d15637498eb73a58a1f265d~, which carries ~guile-dokgen~
   0.9.1.
 
-* 1.0.2 ??? 2026-11-21
+* 1.0.2 — 2026-11-21
 
 A documentation release: the reference is generated by a generator that reads
 the modules, and the logging pipeline is drawn where it is described.
@@ -222,7 +222,7 @@ the modules, and the logging pipeline is drawn where it is described.
   muted level is bound to a no-op instead of being checked at each call, which
   is the path the diagram draws.
 
-* 1.0.0 ??? 2026-11-13
+* 1.0.0 — 2026-11-13
 
 The release that makes a Guile exception a log line, and the one that says the
 public API has settled: the exports of the six modules, the ~SCRIBA_*~
@@ -230,7 +230,7 @@ variables and the layout field names are what the project promises to keep.
 
 ** Added
 
-*** Exception logging ??? ~(scriba exception)~
+*** Exception logging — ~(scriba exception)~
 
 - ~make-exception-report~ turns the ~key~ and ~args~ a ~catch~ handler receives
   into a report: the type, Guile's own rendering of the message
@@ -259,7 +259,7 @@ variables and the layout field names are what the project promises to keep.
 - Colour console: the same, with the trace dimmed.
 - JSON: an ~exception~ member holding ~type~, ~message~ and a ~trace~ array, so
   an indexer can group by frame without parsing a message.
-- Syslog: one line, since RFC 5424 frames one message per line ??? the message and
+- Syslog: one line, since RFC 5424 frames one message per line — the message and
   the frames joined with ~|~.
 
 *** Documentation
@@ -280,7 +280,7 @@ variables and the layout field names are what the project promises to keep.
 
 - New Veritas benchmarks: ~log an exception with its trace~ and ~log an
   exception without a trace~.
-- New ~benchmarks/compare/~ ??? the cross-language comparison the manual quotes,
+- New ~benchmarks/compare/~ — the cross-language comparison the manual quotes,
   as a shell script and three programs that run the same three workloads against
   ~/dev/null~. ~loguru~ and ~pino~ are installed into a scratch directory on
   demand, and a runtime that cannot be set up is skipped rather than failing.
@@ -301,11 +301,11 @@ variables and the layout field names are what the project promises to keep.
   string in the tree.
 - The Arch checksum is pinned afterwards, from the published archive.
 
-* 0.5.2 ??? 2026-11-12
+* 0.5.2 — 2026-11-12
 
 - Builds against the channels this project builds against: the jointhefreeworld collection at v1.0.4, and Guix master `3b4e873`.
 
-* 0.5.1 ??? 2026-11-06
+* 0.5.1 — 2026-11-06
 
 ** Changed
 
@@ -315,7 +315,7 @@ variables and the layout field names are what the project promises to keep.
 - CI moved from Woodpecker to GitHub Actions (~.github/workflows/ci.yml~), which
   calls the shared Byggsteg workflow with ~maak-test maak-deploy~.
 
-* 0.5.0 ??? 2026-11-06
+* 0.5.0 — 2026-11-06
 
 The project is now licensed under the MIT License instead of the LGPL-3.0-or-later
 (code) and GFDL-1.3-or-later (documentation).  No API or behaviour changed.
@@ -326,7 +326,7 @@ The project is now licensed under the MIT License instead of the LGPL-3.0-or-lat
   Debian and openSUSE packaging, the container label and the README now say MIT.
 - The documentation is covered by the same license as the code.
 
-* 0.4.5 ??? 2026-10-26
+* 0.4.5 — 2026-10-26
 
 A maintenance release.  The log-level suite is built where Veritas can see it
 again, and the packaging catches up with the release this tree actually is.
@@ -345,21 +345,21 @@ again, and the packaging catches up with the release this tree actually is.
 - The Arch recipe no longer carries the comment that the log-level suite is
   skipped; the suite runs.
 
-* 0.4.1 ??? 2026-10-22
+* 0.4.1 — 2026-10-22
 
 A maintenance release.  The sources are identical to =0.4.0=, which is where the
 rotating file backend, ~(scriba layout)~ and the new test and benchmark suites
 landed; the tag exists so that downstream packagers have a release to follow.
 Nothing changed in the API, the behaviour or the documentation.
 
-* 0.4.0 ??? 2026-10-18
+* 0.4.0 — 2026-10-18
 
 The release that turns the console-shaped line into a shared layout and adds a
 destination that is not a terminal: *the rotating file backend*.
 
 ** Added
 
-*** Rotating file backend ??? ~(scriba file)~
+*** Rotating file backend — ~(scriba file)~
 
 - ~scriba-file-logger~ and ~%make-scriba-file-logger~, taken by the
   auto-logger when ~SCRIBA_LOGGER=file~.
@@ -372,13 +372,13 @@ destination that is not a terminal: *the rotating file backend*.
   ~file-sink-open?~ reports whether Scriba has a sink for a path.
 - Parameters ~default-file-path~, ~default-file-max-size~ (10 MiB) and
   ~default-file-max-backups~ (5).
-- One sink ??? one open port and one rotation policy ??? per path, shared by every
+- One sink — one open port and one rotation policy — per path, shared by every
   logger writing there, so two loggers (~app~, ~db~) cannot fight over
   rotation or reopen the file per message. A later logger asking for a
   different policy on the same path takes over for all of them.
 - Rotation counts encoded UTF-8 bytes rather than characters.
 
-*** Shared text layout ??? ~(scriba layout)~
+*** Shared text layout — ~(scriba layout)~
 
 - ~format-plain-time~, ~format-timestamp~, ~format-context~, ~format-tags~,
   ~format-name~, ~display->string~ and ~make-text-printer~, so the console,

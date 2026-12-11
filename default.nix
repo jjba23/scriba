@@ -1,6 +1,6 @@
 # scriba
 
-# Copyright ?? Josep Bigorra <jjbigorra@gmail.com>
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 # scriba is released under the MIT License.
 #
